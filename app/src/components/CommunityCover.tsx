@@ -1,7 +1,7 @@
 import { useErrorNotice } from "./ErrorNote";
 import { errorWithTitle } from "../lib/diagnostics";
 import { useCallback, useRef, useState } from "react";
-import { ImageCropDialog, Leave, usePageActive, usePaneOn } from "trm-ui";
+import { ImageCropDialog, Leave, usePageActive, usePaneOn } from "mirafuwa-ui";
 import { useI18n } from "../i18n";
 import { coverDataUrl, pickCoverImage } from "../lib/voices";
 import { Btn } from "./ui";

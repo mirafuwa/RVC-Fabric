@@ -4,8 +4,8 @@ use std::{
     path::Path,
     time::{SystemTime, UNIX_EPOCH},
 };
-pub use trm_app_protocol::lan::devices::Device;
-use trm_app_protocol::lan::{
+pub use mirafuwa_app_protocol::lan::devices::Device;
+use mirafuwa_app_protocol::lan::{
     devices::{validate_device, DeviceKind, DeviceStore},
     invite::InviteManager,
     tls::TlsIdentity,

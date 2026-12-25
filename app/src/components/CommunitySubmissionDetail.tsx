@@ -1,4 +1,4 @@
-import { Btn, Group, PageHead, PagePad } from "trm-ui";
+import { Btn, Group, PageHead, PagePad } from "mirafuwa-ui";
 import { useI18n } from "../i18n";
 import { useSubmissionCover } from "../hooks/useSubmissionCover";
 import { type Submission, validUrl } from "../lib/communityPublication";

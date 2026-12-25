@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { TextInput } from "trm-ui";
+import { TextInput } from "mirafuwa-ui";
 import { t } from "../i18n/t";
 import { useModalKeys } from "../hooks/useModalKeys";
 import {
   registerDialogHandler,
   type DialogRequest,
-} from "trm-ui/fabric";
+} from "mirafuwa-ui/fabric";
 import { Modal } from "./Modal";
 
 /**

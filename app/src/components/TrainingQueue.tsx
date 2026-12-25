@@ -1,6 +1,6 @@
 import type { TrainingCopy } from "../lib/diagnosticActions";
 import { useState } from "react";
-import { Pager, QueueList, Tag, usePaged } from "trm-ui";
+import { Pager, QueueList, Tag, usePaged } from "mirafuwa-ui";
 import { Btn } from "./ui";
 import { InlineRowError, useErrorNoticeEffect } from "./ErrorNote";
 import { t } from "../i18n/t";

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Calendar, ConfirmDialog, Field, Group, Popover, PopupSelect, SegmentControl, Tag, TextArea, TextInput, Toggle, anchorOf, dayKey, useLatest, useNotify, usePresence, type Anchor } from "trm-ui";
+import { Calendar, ConfirmDialog, Field, Group, Popover, PopupSelect, SegmentControl, Tag, TextArea, TextInput, Toggle, anchorOf, dayKey, useLatest, useNotify, usePresence, type Anchor } from "mirafuwa-ui";
 import { useI18n } from "../../i18n";
 import { LOCALES, type LocaleCode } from "../../i18n/types";
 import { admin } from "../../lib/communityReview";

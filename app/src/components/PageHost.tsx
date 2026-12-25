@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from "react";
-import { PageHost as SlideHost } from "trm-ui";
+import { PageHost as SlideHost } from "mirafuwa-ui";
 import { PAGE_IDS, navDirection, type PageId } from "../lib/nav";
-import { noteMount, noteUnmount } from "trm-ui/fabric";
+import { noteMount, noteUnmount } from "mirafuwa-ui/fabric";
 
 type Props = {
   page: PageId;
@@ -16,7 +16,7 @@ const nav = { direction: navDirection };
 const keepPage = (id: PageId) => (id === "community" ? true : "paused");
 
 /**
- * 按导航顺序整页推移，动效由 TRM UI 的 PageHost 提供：
+ * 按导航顺序整页推移，动效由 Mirafuwa UI 的 PageHost 提供：
  * 新旧两页首尾相接一起平移，中途改主意时从当前位置接着走。
  * 其余的页在空闲时提前搭好，第一次进入没有搭建的停顿。
  */

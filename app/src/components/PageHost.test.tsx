@@ -5,10 +5,10 @@
  */
 import { act, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { mountCounts, resetMountCounts } from "trm-ui/fabric";
+import { mountCounts, resetMountCounts } from "mirafuwa-ui/fabric";
 import type { PageId } from "../lib/nav";
 import { mount, type Mounted } from "../test/dom";
-import { usePageActive } from "trm-ui";
+import { usePageActive } from "mirafuwa-ui";
 import { PageHost } from "./PageHost";
 
 const pages: PageId[] = ["home", "models", "community", "more", "settings", "help"];

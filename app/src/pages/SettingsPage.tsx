@@ -1,7 +1,7 @@
 import { diagnosticOf, errorWithTitle } from "../lib/diagnostics";
 import { ErrorDialog, useErrorNoticeEffect } from "../components/ErrorNote";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, memo, type ComponentProps, type ReactNode } from "react";
-import { Filters, SearchBox, Switch, TextInput, usePageLeave } from "trm-ui";
+import { Filters, SearchBox, Switch, TextInput, usePageLeave } from "mirafuwa-ui";
 import { invoke, invokeFor } from "../lib/invoke";
 import { listen } from "../lib/listen";
 import { CatalogTransition } from "../components/CatalogTransition";

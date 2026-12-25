@@ -80,7 +80,7 @@ class EnsureRvcEnvTests(unittest.TestCase):
             _ensure_rvc_env()
             self.assertTrue(os.environ.get("index_root"))
             self.assertTrue(os.path.isabs(os.environ["index_root"]))
-            self.assertEqual(os.environ.get("TM_VOICE_ROOT"), str(ROOT))
+            self.assertEqual(os.environ.get("MIRAFUWA_VOICE_ROOT"), str(ROOT))
         finally:
             if old is not None:
                 os.environ["index_root"] = old
@@ -223,18 +223,18 @@ class TorchRuntimeTests(unittest.TestCase):
     def test_rmvpe_chunk_env_override_aligned(self):
         from infer.lib.torch_runtime import rmvpe_max_mel_frames
 
-        old = os.environ.get("TM_RMVPE_MAX_FRAMES")
+        old = os.environ.get("MIRAFUWA_RMVPE_MAX_FRAMES")
         try:
-            os.environ["TM_RMVPE_MAX_FRAMES"] = "500"
+            os.environ["MIRAFUWA_RMVPE_MAX_FRAMES"] = "500"
             n = rmvpe_max_mel_frames(False, "cpu")
             self.assertEqual(n % 32, 0)
             self.assertLessEqual(n, 500)
             self.assertGreaterEqual(n, 256)
         finally:
             if old is None:
-                os.environ.pop("TM_RMVPE_MAX_FRAMES", None)
+                os.environ.pop("MIRAFUWA_RMVPE_MAX_FRAMES", None)
             else:
-                os.environ["TM_RMVPE_MAX_FRAMES"] = old
+                os.environ["MIRAFUWA_RMVPE_MAX_FRAMES"] = old
 
     def test_empty_cache_if_needed_no_cuda_returns_false(self):
         from infer.lib.torch_runtime import empty_cache_if_needed
@@ -390,7 +390,7 @@ class ManifestWorkerTests(unittest.TestCase):
         self.stack.enter_context(patch.object(worker, "emit", side_effect=lambda **e: self.events.append(e)))
         self.stack.enter_context(patch.object(worker, "preload_side_models", side_effect=preload))
         self.stack.enter_context(patch("tools.sts_core.convert_one", side_effect=convert))
-        self.stack.enter_context(patch.dict(os.environ, {"TM_VOICE_ROOT": str(self.root)}))
+        self.stack.enter_context(patch.dict(os.environ, {"MIRAFUWA_VOICE_ROOT": str(self.root)}))
         scipy = ModuleType("scipy")
         scipy_io = ModuleType("scipy.io")
         scipy.io = scipy_io

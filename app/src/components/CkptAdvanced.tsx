@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { invoke } from "../lib/invoke";
-import { Switch, TextInput } from "trm-ui";
+import { Switch, TextInput } from "mirafuwa-ui";
 import { Btn } from "./ui";
 import { ErrorDialog } from "./ErrorNote";
 import { Field, RangeBar, Select, SliderValue } from "./controls";
 import { CatalogTransition } from "./CatalogTransition";
 import { SegmentControl } from "./SegmentControl";
 import { t } from "../i18n/t";
-import { pickPath } from "trm-ui/fabric";
+import { pickPath } from "mirafuwa-ui/fabric";
 import { TOOL_BOX } from "./Select";
 
 type Tab = "merge" | "change" | "extract" | "onnx";

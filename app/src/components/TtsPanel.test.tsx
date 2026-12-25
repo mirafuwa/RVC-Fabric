@@ -47,7 +47,7 @@ vi.mock("@tauri-apps/api/window", () => ({
 vi.mock("../lib/voices", () => ({
   listVoices: vi.fn(async () => ({ models: [], selected_idx: -1 })),
 }));
-vi.mock("trm-ui/fabric", async (orig) => ({ ...(await orig<typeof import("trm-ui/fabric")>()), ...({
+vi.mock("mirafuwa-ui/fabric", async (orig) => ({ ...(await orig<typeof import("mirafuwa-ui/fabric")>()), ...({
   pickPath: dialogs.pickPath,
   askConfirm: dialogs.askConfirm,
   askPrompt: dialogs.askPrompt,

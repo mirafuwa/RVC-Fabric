@@ -70,10 +70,10 @@ class NvidiaWithoutCuda(unittest.TestCase):
 
     def test_env_split(self):
         self.assertEqual(
-            nvidia_names_from_env({"TM_NVIDIA_GPUS": "NVIDIA P106-100 (RainCandy Technology)"}),
+            nvidia_names_from_env({"MIRAFUWA_NVIDIA_GPUS": "NVIDIA P106-100 (RainCandy Technology)"}),
             ["NVIDIA P106-100 (RainCandy Technology)"],
         )
-        self.assertEqual(nvidia_names_from_env({"TM_NVIDIA_GPUS": ""}), [])
+        self.assertEqual(nvidia_names_from_env({"MIRAFUWA_NVIDIA_GPUS": ""}), [])
 
     def test_present_without_cuda(self):
         names = ["NVIDIA P106-100 (RainCandy Technology)"]

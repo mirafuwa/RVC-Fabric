@@ -87,12 +87,12 @@ export function announcementDate(iso: string): string {
 
 /** The apps an announcement can be published to. Product names are not translated. */
 export const ANNOUNCEMENT_PRODUCTS = [
-  { id: "com.turingmirror.rvcfabric", name: "RVC Fabric" },
-  { id: "com.turingmirror.gpt-sovits-fabric", name: "GPT-SoVITS Fabric" },
+  { id: "com.mirafuwa.rvcfabric", name: "RVC Fabric" },
+  { id: "com.mirafuwa.gptsovitsfabric", name: "GPT-SoVITS Fabric" },
 ] as const;
 
 /** This app. */
-export const OWN_PRODUCT = "com.turingmirror.rvcfabric";
+export const OWN_PRODUCT = "com.mirafuwa.rvcfabric";
 
 export type AnnouncementStatus = "scheduled" | "active" | "expired" | "withdrawn";
 

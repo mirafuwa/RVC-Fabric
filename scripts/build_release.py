@@ -4,7 +4,7 @@ Offline release packer for RVC Fabric.
 
 Builds a RVCMAX-style offline pack::
 
-    dist/TuringMirror_Voice_Nvidia/
+    dist/Mirafuwa_Voice_Nvidia/
       RVC Fabric.exe      Tauri application
       frontend/            swappable frontend assets
       Runtime/             embedded Python (required)
@@ -35,7 +35,7 @@ import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-DEFAULT_OUT = REPO / "dist" / "TuringMirror_Voice"
+DEFAULT_OUT = REPO / "dist" / "Mirafuwa_Voice"
 REF = REPO / "RVCMAX" / "RVCMAX_Nvidia_xiaoyuan"
 RVCMAX_ROOT = REPO / "RVCMAX"
 
@@ -44,7 +44,7 @@ RVCMAX_ROOT = REPO / "RVCMAX"
 # exclude_keys = directory names that must NOT match (nvidia vs nvidia50).
 VARIANTS: dict[str, dict] = {
     "nvidia": {
-        "out_name": "TuringMirror_Voice_Nvidia",
+        "out_name": "Mirafuwa_Voice_Nvidia",
         "accel_default": "cuda",
         "label": "NVIDIA CUDA",
         "name_keys": ("nvidia", "n卡", "cuda"),
@@ -52,7 +52,7 @@ VARIANTS: dict[str, dict] = {
         "exclude_keys": ("50", "5xxx", "50x0", "blackwell"),
     },
     "amd": {
-        "out_name": "TuringMirror_Voice_AMD",
+        "out_name": "Mirafuwa_Voice_AMD",
         "accel_default": "dml",
         "label": "AMD/Intel DirectML",
         "name_keys": ("amd", "dml", "a卡", "intel", "directml"),
@@ -60,7 +60,7 @@ VARIANTS: dict[str, dict] = {
         "exclude_keys": (),
     },
     "nvidia50": {
-        "out_name": "TuringMirror_Voice_Nvidia50",
+        "out_name": "Mirafuwa_Voice_Nvidia50",
         "accel_default": "cuda",
         "label": "NVIDIA 50-series CUDA",
         "name_keys": ("50", "5xxx", "rtx50", "50x0", "blackwell"),
@@ -336,11 +336,11 @@ VSVersionInfo(
   kids=[
     StringFileInfo([
       StringTable('080404b0', [
-        StringStruct('CompanyName', 'Turing-Mirror'),
+        StringStruct('CompanyName', 'Mirafuwa'),
         StringStruct('FileDescription', {desc!r}),
         StringStruct('FileVersion', {ver!r}),
         StringStruct('InternalName', {exe_name!r}),
-        StringStruct('LegalCopyright', 'Copyright (C) Turing-Mirror. MIT Licensed.'),
+        StringStruct('LegalCopyright', 'Copyright (C) Mirafuwa. MIT Licensed.'),
         StringStruct('OriginalFilename', {(exe_name + '.exe')!r}),
         StringStruct('ProductName', 'RVC Fabric'),
         StringStruct('ProductVersion', {ver!r}),
@@ -822,7 +822,7 @@ def find_pack_for_variant(
 
 
 def default_runtime(variant: str = "nvidia") -> Path | None:
-    env = os.environ.get("TM_RUNTIME_SRC", "")
+    env = os.environ.get("MIRAFUWA_RUNTIME_SRC", "")
     if env and (Path(env) / "python.exe").is_file():
         return Path(env)
     pack = find_pack_for_variant(variant)
@@ -838,7 +838,7 @@ def default_runtime(variant: str = "nvidia") -> Path | None:
 
 
 def default_models(variant: str = "nvidia") -> Path | None:
-    env = os.environ.get("TM_MODELS_SRC", "")
+    env = os.environ.get("MIRAFUWA_MODELS_SRC", "")
     if env and Path(env).is_dir():
         return Path(env)
     pack = find_pack_for_variant(variant)
@@ -862,7 +862,7 @@ def default_vbcable(variant: str = "nvidia") -> Path | None:
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(
-        description="Build Turing Mirror Voice release pack (official multi-pack ready)"
+        description="Build Mirafuwa Voice release pack (official multi-pack ready)"
     )
     p.add_argument(
         "--variant",

@@ -6,7 +6,7 @@ import { Block, Btn } from "./ui";
 import { Ring, type RingSegment } from "./Ring";
 import { CatalogTransition } from "./CatalogTransition";
 import { Pager } from "./Pager";
-import { askConfirm } from "trm-ui/fabric";
+import { askConfirm } from "mirafuwa-ui/fabric";
 import { useI18n } from "../i18n";
 import { formatLocalizedList } from "../lib/voiceDisplay";
 
@@ -208,7 +208,7 @@ export function StorageSection() {
                 <li key={k.id}>
                   <label className={`flex items-center gap-2.5 py-1.5 text-[13px] ${empty ? "opacity-45" : "cursor-pointer"}`}>
                     {/* design-allow: 勾选框样式与 Toggle 不同。 */}
-                    <input type="checkbox" className="trm-check" disabled={empty || busy} checked={direct.has(k.id)} onChange={() => toggleDirect(k.id)} />
+                    <input type="checkbox" className="mirafuwa-check" disabled={empty || busy} checked={direct.has(k.id)} onChange={() => toggleDirect(k.id)} />
                     <span>{t(k.labelKey)}</span>
                     <span className="text-[11.5px] text-[var(--meta)]">{t(k.effectKey)}</span>
                     <span className="ml-auto font-mono text-[11.5px] text-[var(--meta)] tabular-nums">{human(bytes)}</span>
@@ -239,7 +239,7 @@ export function StorageSection() {
                     return (
                       <label key={k.id} className={`flex items-center gap-2.5 py-1 text-[12.5px] ${empty ? "opacity-45" : "cursor-pointer"}`}>
                         {/* design-allow: 勾选框样式与 Toggle 不同。 */}
-                        <input type="checkbox" className="trm-check" disabled={empty || busy} checked={train[row.exp]?.has(k.id) ?? false} onChange={() => toggleTrain(row.exp, k.id)} />
+                        <input type="checkbox" className="mirafuwa-check" disabled={empty || busy} checked={train[row.exp]?.has(k.id) ?? false} onChange={() => toggleTrain(row.exp, k.id)} />
                         <span>{t(k.labelKey)}</span>
                         <span className="text-[11.5px] text-[var(--meta)]">{t(k.effectKey)}</span>
                         <span className="ml-auto font-mono text-[11.5px] text-[var(--meta)] tabular-nums">{human(info?.bytes ?? 0)}</span>

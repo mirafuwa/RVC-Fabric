@@ -300,8 +300,8 @@ pub(crate) fn env_for_runtime(root: &Path) -> HashMap<String, String> {
         parts.push(p.to_string());
     }
     env.insert(path_key, parts.join(";"));
-    env.insert("TM_VOICE_ROOT".into(), root_s);
-    env.insert("TM_REALTIME_WORKER".into(), "1".into());
+    env.insert("MIRAFUWA_VOICE_ROOT".into(), root_s);
+    env.insert("MIRAFUWA_REALTIME_WORKER".into(), "1".into());
     env.insert("PYTHONUNBUFFERED".into(), "1".into());
     env.insert("PYTHONNOUSERSITE".into(), "1".into());
     // 管道里的 worker stdout 走 UTF-8，避免中文进度/报错 OSError 22。
@@ -329,34 +329,34 @@ pub(crate) fn env_for_runtime(root: &Path) -> HashMap<String, String> {
     env.insert("TMP".into(), temp_s.clone());
     env.insert("TMPDIR".into(), temp_s);
     let cfg = crate::config::read(root);
-    for k in ["TM_ACCEL", "TM_ACCEL_RESOLVED", "TM_USE_DML"] {
+    for k in ["MIRAFUWA_ACCEL", "MIRAFUWA_ACCEL_RESOLVED", "MIRAFUWA_USE_DML"] {
         if let Ok(v) = std::env::var(k) {
             env.insert(k.into(), v);
         }
     }
     // E-03 唯一后端选择：用户保存的选择 > 旧环境变量 > auto。
-    // 显式选择时清掉 TM_USE_DML——不然用户在界面选 CPU，OS 环境里
-    // 遗留的 TM_USE_DML=1 会把它顶回 DirectML。
+    // 显式选择时清掉 MIRAFUWA_USE_DML——不然用户在界面选 CPU，OS 环境里
+    // 遗留的 MIRAFUWA_USE_DML=1 会把它顶回 DirectML。
     if let Some(v @ ("auto" | "cuda" | "dml" | "cpu")) =
         cfg.get("accel_backend").and_then(|v| v.as_str())
     {
-        env.insert("TM_ACCEL".into(), v.into());
-        env.remove("TM_USE_DML");
+        env.insert("MIRAFUWA_ACCEL".into(), v.into());
+        env.remove("MIRAFUWA_USE_DML");
     }
-    if !env.contains_key("TM_ACCEL") {
-        env.insert("TM_ACCEL".into(), "auto".into());
+    if !env.contains_key("MIRAFUWA_ACCEL") {
+        env.insert("MIRAFUWA_ACCEL".into(), "auto".into());
     }
     // 注册表 / nvidia-smi 看到的 N 卡名。worker 里 torch.cuda 起不来时，靠这个
     // 判断「卡在、驱动不在」，不要自动改走核显 DirectML。
     let nv = crate::provision::list_nvidia_gpus();
     if !nv.is_empty() {
-        env.insert("TM_NVIDIA_GPUS".into(), nv.join("|"));
+        env.insert("MIRAFUWA_NVIDIA_GPUS".into(), nv.join("|"));
     }
     apply_main_gpu(root, &mut env);
-    env.remove("TM_PORTAUDIO_DLL");
+    env.remove("MIRAFUWA_PORTAUDIO_DLL");
     if cfg.get("audio_compatibility").and_then(|v| v.as_bool()) == Some(true) {
         env.insert(
-            "TM_PORTAUDIO_DLL".into(),
+            "MIRAFUWA_PORTAUDIO_DLL".into(),
             crate::audio_recovery::dll_path(root)
                 .to_string_lossy()
                 .into_owned(),
@@ -369,7 +369,7 @@ pub(crate) fn env_for_runtime(root: &Path) -> HashMap<String, String> {
     } else {
         serde_json::json!([])
     };
-    env.insert("TM_AUDIO_IGNORED".into(), ignored.to_string());
+    env.insert("MIRAFUWA_AUDIO_IGNORED".into(), ignored.to_string());
     env
 }
 
@@ -777,8 +777,8 @@ pub fn start_worker(root: &Path) -> Result<(), String> {
     start_worker_kind(root, kind)
 }
 
-/// spawn 指纹的组成：进程真正吃到的策略环境变量（TM_ACCEL /
-/// CUDA_VISIBLE_DEVICES / TM_USE_DML）+ 运行时解释器身份（解析出的
+/// spawn 指纹的组成：进程真正吃到的策略环境变量（MIRAFUWA_ACCEL /
+/// CUDA_VISIBLE_DEVICES / MIRAFUWA_USE_DML）+ 运行时解释器身份（解析出的
 /// pyw 路径）。一律从 spawn 时实际传给子进程的 env 和路径算，不从
 /// config 重读 ——「生的时候是旧配置、记指纹时读到新配置」会把带旧
 /// 环境的进程错记成新策略。
@@ -796,9 +796,9 @@ pub(crate) fn spawn_fingerprint_for(env: &HashMap<String, String>, pyw: &Path) -
         .to_ascii_lowercase();
     format!(
         "v2|{}|{}|{}|{rt}",
-        pick("TM_ACCEL"),
+        pick("MIRAFUWA_ACCEL"),
         pick("CUDA_VISIBLE_DEVICES"),
-        pick("TM_USE_DML"),
+        pick("MIRAFUWA_USE_DML"),
     )
 }
 
@@ -954,7 +954,7 @@ pub fn start_worker_kind(root: &Path, kind: WorkerKind) -> Result<(), String> {
         )),
     );
     let mut env = env_for_runtime(root);
-    env.insert("TM_WORKER_KIND".into(), kind.as_str().into());
+    env.insert("MIRAFUWA_WORKER_KIND".into(), kind.as_str().into());
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -2466,11 +2466,11 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// E-03：保存的后端选择胜过进程环境里的 TM_ACCEL / TM_USE_DML。
+    /// E-03：保存的后端选择胜过进程环境里的 MIRAFUWA_ACCEL / MIRAFUWA_USE_DML。
     ///
     /// 旧环境变量是 OS 级的，测试里没法安全地伪造（set_var 是进程全局、
-    /// 测试并行会互踩）；这里钉「显式 cpu → TM_ACCEL=cpu 且 TM_USE_DML 被清」，
-    /// 对机器上恰好设了 TM_USE_DML 的情况同样成立——显式选择必须抹掉它。
+    /// 测试并行会互踩）；这里钉「显式 cpu → MIRAFUWA_ACCEL=cpu 且 MIRAFUWA_USE_DML 被清」，
+    /// 对机器上恰好设了 MIRAFUWA_USE_DML 的情况同样成立——显式选择必须抹掉它。
     #[test]
     fn saved_accel_beats_legacy_env() {
         let root = tmp_root("accel-env");
@@ -2478,20 +2478,20 @@ mod tests {
         std::fs::create_dir_all(cfgp.parent().unwrap()).unwrap();
         std::fs::write(&cfgp, r#"{"accel_backend":"cpu"}"#).unwrap();
         let env = env_for_runtime(&root);
-        assert_eq!(env.get("TM_ACCEL").map(|s| s.as_str()), Some("cpu"));
+        assert_eq!(env.get("MIRAFUWA_ACCEL").map(|s| s.as_str()), Some("cpu"));
         assert!(
-            !env.contains_key("TM_USE_DML"),
-            "显式 CPU 选择必须清掉遗留的 TM_USE_DML：{env:?}"
+            !env.contains_key("MIRAFUWA_USE_DML"),
+            "显式 CPU 选择必须清掉遗留的 MIRAFUWA_USE_DML：{env:?}"
         );
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    /// 没保存选择时维持旧行为：TM_ACCEL 缺席补 auto，旧变量照常继承。
+    /// 没保存选择时维持旧行为：MIRAFUWA_ACCEL 缺席补 auto，旧变量照常继承。
     #[test]
     fn unset_accel_defaults_to_auto() {
         let root = tmp_root("accel-none");
         let env = env_for_runtime(&root);
-        assert_eq!(env.get("TM_ACCEL").map(|s| s.as_str()), Some("auto"));
+        assert_eq!(env.get("MIRAFUWA_ACCEL").map(|s| s.as_str()), Some("auto"));
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -2784,9 +2784,9 @@ mod tests {
         let rt = Path::new("F:\\x\\Runtime");
         let pyw = rt.join("pythonw.exe");
         let mut env = HashMap::new();
-        env.insert("TM_ACCEL".to_string(), "cpu".to_string());
+        env.insert("MIRAFUWA_ACCEL".to_string(), "cpu".to_string());
         let fp = spawn_fingerprint_for(&env, &pyw);
-        assert!(fp.starts_with("v2|cpu||"), "TM_ACCEL 要进指纹: {fp}");
+        assert!(fp.starts_with("v2|cpu||"), "MIRAFUWA_ACCEL 要进指纹: {fp}");
         assert!(
             fp.ends_with("runtime\\pythonw.exe"),
             "解释器路径要进指纹: {fp}"
@@ -2796,7 +2796,7 @@ mod tests {
         e.insert("CUDA_VISIBLE_DEVICES".to_string(), "1".to_string());
         assert_ne!(spawn_fingerprint_for(&e, &pyw), fp, "显卡选择要进指纹");
         let mut e = env.clone();
-        e.insert("TM_USE_DML".to_string(), "1".to_string());
+        e.insert("MIRAFUWA_USE_DML".to_string(), "1".to_string());
         assert_ne!(spawn_fingerprint_for(&e, &pyw), fp, "DML 覆盖要进指纹");
         assert_ne!(
             spawn_fingerprint_for(&env, &rt.join("python.exe")),

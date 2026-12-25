@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "RVC Fabric",
-  "version": "1.9.9",
-  "identifier": "com.turingmirror.rvcfabric",
+  "version": "2.0.0",
+  "identifier": "com.mirafuwa.rvcfabric",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -21,7 +21,7 @@
   },
   "bundle": {
     "active": true,
-    "publisher": "Turing-Mirror",
+    "publisher": "Mirafuwa",
     "targets": "all",
     "icon": [
       "icons/32x32.png",
@@ -57,6 +57,7 @@
         "language": "zh-CN"
       },
       "nsis": {
+        "template": "installer-template.nsi",
         "languages": [
           "SimpChinese"
         ],
@@ -74,7 +75,7 @@
   "plugins": {
     "updater": {
       "endpoints": [
-        "https://www.mirafuwa.com/releases/rvc-fabric/updater.json"
+        "https://cdn.mirafuwa.com/releases/rvc-fabric/updater.json"
       ],
       "dialog": false,
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQ1MzNGQ0Y0Qjk1OTBEMkMKUldRc0RWbTU5UHd6MVhJTmVYQ0V3NldHN1krdW8wcjNjZzJQRGQ1ZU1kL01jbmNTQWVxQkk5OGUK",

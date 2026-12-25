@@ -42,7 +42,7 @@ def infer_window_profile(gpu_mem, is_half):
         x_pad, x_query, x_center, x_max = 1, 4, 10, 12
 
     try:
-        forced = int((os.environ.get("TM_VC_X_MAX") or "").strip() or "0")
+        forced = int((os.environ.get("MIRAFUWA_VC_X_MAX") or "").strip() or "0")
     except ValueError:
         forced = 0
     if forced > 0:
@@ -64,7 +64,7 @@ DML_WINDOWS = (1, 4, 10, 12)
 def clamp_windows_for_dml(x_pad, x_query, x_center, x_max, is_dml, forced_x_max=0):
     """DirectML 上把离线窗口收到安全档，返回 (四元组, 是否收紧过)。
 
-    用户显式设了 ``TM_VC_X_MAX`` 就不覆盖 —— 那是明确的意思表示，改小了
+    用户显式设了 ``MIRAFUWA_VC_X_MAX`` 就不覆盖 —— 那是明确的意思表示，改小了
     反而违背本人意愿；真炸了还有 CPU 兜底接着。
     """
     if not is_dml or forced_x_max > 0:

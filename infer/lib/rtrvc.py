@@ -364,7 +364,7 @@ class RVC:
     # Exact top-8 retrieval on the GPU replaces the per-block CPU faiss search:
     # it removes a forced GPU→CPU sync every block, and exact search is at least
     # as accurate as the IVF approximation faiss uses. CPU faiss remains the
-    # fallback (dml / cpu devices, oversized banks, or TM_INDEX_GPU=0).
+    # fallback (dml / cpu devices, oversized banks, or MIRAFUWA_INDEX_GPU=0).
     def _init_index_bank(self):
         self._index_bank = None
         self._index_bank_sq = None
@@ -373,7 +373,7 @@ class RVC:
             return
         if "cuda" not in str(self.device):
             return
-        if os.environ.get("TM_INDEX_GPU", "1") == "0":
+        if os.environ.get("MIRAFUWA_INDEX_GPU", "1") == "0":
             return
         # Match the model dtype: fp16 halves memory + matches feats on half-precision
         # cards; fp32 keeps full accuracy and avoids Pascal's crippled fp16 matmul

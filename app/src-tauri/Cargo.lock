@@ -1854,7 +1854,6 @@ dependencies = [
 [[package]]
 name = "fabric-diagnostics"
 version = "0.1.0"
-source = "git+https://github.com/Turing-Mirror/fabric-diagnostics.git?rev=606d114cac77f1bcd70abe45ed3a5fd64131f497#606d114cac77f1bcd70abe45ed3a5fd64131f497"
 dependencies = [
  "serde",
  "serde_json",
@@ -3397,6 +3396,32 @@ dependencies = [
  "libc",
  "wasi",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "mirafuwa-app-protocol"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "futures-util",
+ "getrandom 0.4.3",
+ "hex",
+ "jsonschema",
+ "quote",
+ "rcgen",
+ "rmcp",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "subtle",
+ "syn 2.0.119",
+ "time",
+ "tokio",
+ "tokio-tungstenite 0.30.0",
+ "url",
+ "uuid",
+ "x509-parser",
 ]
 
 [[package]]
@@ -5044,7 +5069,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "rvc-fabric"
-version = "1.9.9"
+version = "2.0.0"
 dependencies = [
  "axum",
  "axum-server",
@@ -5058,6 +5083,7 @@ dependencies = [
  "if-addrs",
  "keyring",
  "minisign-verify",
+ "mirafuwa-app-protocol",
  "openidconnect",
  "qrcode",
  "rand 0.9.5",
@@ -5080,7 +5106,6 @@ dependencies = [
  "tokio",
  "tokio-tungstenite 0.30.0",
  "trash",
- "trm-app-protocol",
  "webview2-com",
  "windows-core 0.61.2",
  "windows-sys 0.59.0",
@@ -6658,33 +6683,6 @@ dependencies = [
  "serde",
  "thiserror 2.0.19",
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "trm-app-protocol"
-version = "0.1.0"
-source = "git+https://github.com/Turing-Mirror/trm-app-protocol.git?rev=b925a42d60a51b93cf6c1809e699e73cc2ff117a#b925a42d60a51b93cf6c1809e699e73cc2ff117a"
-dependencies = [
- "base64 0.23.1",
- "futures-util",
- "getrandom 0.4.3",
- "hex",
- "jsonschema",
- "quote",
- "rcgen",
- "rmcp",
- "rustls",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "subtle",
- "syn 2.0.119",
- "time",
- "tokio",
- "tokio-tungstenite 0.30.0",
- "url",
- "uuid",
- "x509-parser",
 ]
 
 [[package]]

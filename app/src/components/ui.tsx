@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react";
-import { Block as SharedBlock, Btn as SharedBtn, ListItem as SharedListItem } from "trm-ui";
+import { Block as SharedBlock, Btn as SharedBtn, ListItem as SharedListItem } from "mirafuwa-ui";
 
-export { PagePad, PageHead, Group, HelpMark, Warn, AccordionGroup, type AccordionItem } from "trm-ui";
+export { PagePad, PageHead, Group, HelpMark, Warn, AccordionGroup, type AccordionItem } from "mirafuwa-ui";
 
 // Preserve the product's spacing, button wrapping, and collapse timing at this boundary.
 export function Block(props: ComponentProps<typeof SharedBlock>) {

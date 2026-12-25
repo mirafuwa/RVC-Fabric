@@ -6,7 +6,7 @@ import { listen } from "../lib/listen";
 import { Btn } from "./ui";
 import { QrDialog } from "./QrDialog";
 import { openHelpSection } from "../lib/helpNav";
-import { copyText } from "trm-ui";
+import { copyText } from "mirafuwa-ui";
 import qqGroup from "../assets/qq_group.jpg";
 import { t } from "../i18n/t";
 import { Modal } from "./Modal";

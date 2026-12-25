@@ -2,7 +2,7 @@ import { listen } from "./lib/listen";
 import { getConfig, type Config } from "./lib/config";
 import { configSnapshot } from "./lib/configSnapshot";
 import React from "react";
-import { FadeOverflow, NoticeProvider, Notices } from "trm-ui";
+import { FadeOverflow, NoticeProvider, Notices } from "mirafuwa-ui";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import { ErrorBoundary } from "./components/ErrorBoundary";

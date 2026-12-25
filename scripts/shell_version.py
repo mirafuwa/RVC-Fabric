@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 from typing import NamedTuple, Optional
 
-APP_VERSION: str = "1.9.9"
+APP_VERSION: str = "2.0.0"
 APP_CHANNEL: str = "stable"
 
 # After this many hotfixes on one base, prefer shipping X.Y.(Z+1).
@@ -47,7 +47,7 @@ def parse_version(v: str) -> VersionParts:
         -partN     historical prerelease — same base ranks **below** bare X.Y.Z
         -hotfixN   post-release OTA — same base ranks **above** bare X.Y.Z
 
-    ``build`` is **not** a version suffix (use tm_package ``build_id`` metadata).
+    ``build`` is **not** a version suffix (use mirafuwa_package ``build_id`` metadata).
     """
     s = str(v or "").strip()
     if not s:
@@ -158,7 +158,7 @@ def validate_stable_shell_version(v: str) -> str:
     if not m:
         raise ValueError(
             f"稳定通道版本必须是 X.Y.Z 或 X.Y.Z-hotfixN（N≥1），收到: {raw!r}。"
-            "不要使用 -partN / -buildN；build 请写入 tm_package.build_id。"
+            "不要使用 -partN / -buildN；build 请写入 mirafuwa_package.build_id。"
         )
     x, y, z = int(m.group(1)), int(m.group(2)), int(m.group(3))
     hf = m.group(4)

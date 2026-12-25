@@ -1,6 +1,6 @@
 import { useErrorNoticeEffect } from "./ErrorNote";
 import { useState } from "react";
-import { useI18n as useUiI18n, Field, Pane, Panes, SearchBox, SegmentControl, Select, TextArea, TextInput, useNotify } from "trm-ui";
+import { useI18n as useUiI18n, Field, Pane, Panes, SearchBox, SegmentControl, Select, TextArea, TextInput, useNotify } from "mirafuwa-ui";
 import { useI18n } from "../i18n";
 import { joinClauses } from "../lib/text";
 import { useSubmissionCover } from "../hooks/useSubmissionCover";

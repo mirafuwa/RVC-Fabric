@@ -1,1 +1,1 @@
-export { placePopup, type PopupAnchor, type PopupBox } from "trm-ui";
+export { placePopup, type PopupAnchor, type PopupBox } from "mirafuwa-ui";

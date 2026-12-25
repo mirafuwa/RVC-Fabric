@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { CatalogCover } from "trm-ui";
+import { CatalogCover } from "mirafuwa-ui";
 import { useI18n } from "../i18n";
 import type { ModelMetadata } from "../lib/communityPublication";
 

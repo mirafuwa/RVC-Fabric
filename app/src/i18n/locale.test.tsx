@@ -30,7 +30,7 @@ vi.mock("./dict", async (importOriginal) => {
 });
 
 import { I18nProvider, useI18n, type TranslateFn } from "./index";
-import { useI18n as useSharedI18n } from "trm-ui";
+import { useI18n as useSharedI18n } from "mirafuwa-ui";
 
 const SHARED_EMPTY_KEY = "ui.select.empty";
 
@@ -90,7 +90,7 @@ describe("setLocale 语言包加载语义", () => {
     while (mounts.length) mounts.pop()?.unmount();
   });
 
-  it("安装的 TRM UI 包跟随产品语言并提供通用组件文案", async () => {
+  it("安装的 Mirafuwa UI 包跟随产品语言并提供通用组件文案", async () => {
     await tick();
     expect(ctx.sharedLocale).toBe("zh-CN");
     act(() => ctx.setLocale("en-US"));

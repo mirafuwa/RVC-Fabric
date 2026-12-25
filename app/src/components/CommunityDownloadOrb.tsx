@@ -1,6 +1,6 @@
 import { contentFor } from "../lib/diagnostics";
 import { useEffect, useMemo, useState } from "react";
-import { DownloadList, type DownloadListItem } from "trm-ui";
+import { DownloadList, type DownloadListItem } from "mirafuwa-ui";
 import { useI18n } from "../i18n";
 import {
   cancelEngineCoreDownload,

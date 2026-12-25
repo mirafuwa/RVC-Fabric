@@ -18,7 +18,7 @@ static SEQ: AtomicU64 = AtomicU64::new(0);
 /// 当垃圾删掉——开着变声器跑 `cargo test` 就能踩到。
 pub fn scratch(tag: &str) -> PathBuf {
     let p = std::env::temp_dir().join(format!(
-        "trm-t-{}-{}-{}",
+        "mirafuwa-t-{}-{}-{}",
         tag,
         std::process::id(),
         SEQ.fetch_add(1, Ordering::Relaxed)

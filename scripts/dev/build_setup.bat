@@ -7,14 +7,14 @@ echo === Build RVC_Fabric_Setup.exe ===
 echo Repo: %CD%
 echo.
 
-if exist "F:\VS2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat" set "TM_VCVARS=F:\VS2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
-if not defined TM_VCVARS if exist "%ProgramFiles%\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat" set "TM_VCVARS=%ProgramFiles%\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
-if not defined TM_VCVARS (
+if exist "F:\VS2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat" set "MIRAFUWA_VCVARS=F:\VS2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
+if not defined MIRAFUWA_VCVARS if exist "%ProgramFiles%\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat" set "MIRAFUWA_VCVARS=%ProgramFiles%\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
+if not defined MIRAFUWA_VCVARS (
   echo [ERROR] vcvars64.bat not found
   exit /b 1
 )
-echo [env] %TM_VCVARS%
-call "%TM_VCVARS%"
+echo [env] %MIRAFUWA_VCVARS%
+call "%MIRAFUWA_VCVARS%"
 if errorlevel 1 (
   echo [ERROR] vcvars failed
   exit /b 1

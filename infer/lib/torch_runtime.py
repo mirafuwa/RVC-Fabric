@@ -33,9 +33,9 @@ def want_cudnn_benchmark(total_seconds: float = 0.0, total_files: int = 1) -> bo
     挑最快的」。批量长音频里这笔调优费摊得平；转一条 5 秒语音就是纯亏——调优
     跑完，活也干完了，挑出来的算法一次都没复用上。实测这一项能占掉短任务好几秒。
 
-    环境变量 ``TM_CUDNN_BENCHMARK`` 可强制 1/0。
+    环境变量 ``MIRAFUWA_CUDNN_BENCHMARK`` 可强制 1/0。
     """
-    forced = (os.environ.get("TM_CUDNN_BENCHMARK") or "").strip()
+    forced = (os.environ.get("MIRAFUWA_CUDNN_BENCHMARK") or "").strip()
     if forced in ("1", "true", "on", "yes"):
         return True
     if forced in ("0", "false", "off", "no"):
@@ -71,7 +71,7 @@ def tune_for_inference(total_seconds: float = 0.0, total_files: int = 1) -> None
         # Intra-op threads: ffmpeg / numpy / torch CPU ops. Cap so we don't
         # thrash on 16+ core machines while the GPU is the bottleneck.
         try:
-            n = int(os.environ.get("TM_TORCH_NUM_THREADS") or 0)
+            n = int(os.environ.get("MIRAFUWA_TORCH_NUM_THREADS") or 0)
             if n <= 0:
                 n = max(1, min(8, (os.cpu_count() or 4)))
             torch.set_num_threads(n)
@@ -138,12 +138,12 @@ def rmvpe_max_mel_frames(is_half: bool, device) -> int:
     """Pick RMVPE mel-chunk length by VRAM. Larger = fewer launches = faster.
 
     Always a multiple of 32 so it lines up with the 128-frame overlap context
-    (see RMVPE.mel2hidden). Override with env ``TM_RMVPE_MAX_FRAMES`` (e.g. OOM
+    (see RMVPE.mel2hidden). Override with env ``MIRAFUWA_RMVPE_MAX_FRAMES`` (e.g. OOM
     retry shrinks to 512).
     """
     # Forced override (STS OOM retry / power users).
     try:
-        forced = int((os.environ.get("TM_RMVPE_MAX_FRAMES") or "").strip() or "0")
+        forced = int((os.environ.get("MIRAFUWA_RMVPE_MAX_FRAMES") or "").strip() or "0")
         if forced > 0:
             return _align32(forced, minimum=256)
     except Exception:

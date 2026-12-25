@@ -366,7 +366,7 @@ mod tests {
     use super::*;
 
     fn tmp(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("tm_install_move_{name}_{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("mirafuwa_install_move_{name}_{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d

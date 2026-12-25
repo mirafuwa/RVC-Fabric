@@ -2,7 +2,7 @@ import { ErrorDialog } from "./ErrorNote";
 import { diagnosticOf } from "../lib/diagnostics";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { invoke } from "../lib/invoke";
-import { Switch } from "trm-ui";
+import { Switch } from "mirafuwa-ui";
 import { Btn } from "./ui";
 import { Field } from "./controls";
 import { Select } from "./Select";

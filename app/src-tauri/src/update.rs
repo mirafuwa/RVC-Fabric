@@ -94,7 +94,7 @@ fn field<'a>(v: &'a Value, key: &str) -> &'a str {
 }
 
 fn feed_timeout() -> u64 {
-    std::env::var("TM_UPDATE_FEED_TIMEOUT_SECS")
+    std::env::var("MIRAFUWA_UPDATE_FEED_TIMEOUT_SECS")
         .ok()
         .and_then(|v| v.parse().ok())
         .filter(|v| *v > 0)
@@ -123,7 +123,7 @@ fn applied_ui_version() -> String {
 ///
 /// 装了整包就是 exe 的版本；之后又打了界面补丁，就是补丁的版本。反过来，
 /// 整包更新之后 exe 比界面新，这时要以 exe 为准 —— 整包里自带的 frontend
-/// 会把旧补丁覆盖掉，但如果没覆盖干净，也不能让旧的 tm_package.json 把
+/// 会把旧补丁覆盖掉，但如果没覆盖干净，也不能让旧的 mirafuwa_package.json 把
 /// 版本号拉回去。
 pub(crate) fn effective_version() -> String {
     let ui = applied_ui_version();
@@ -601,7 +601,7 @@ mod tests {
 
     #[test]
     fn installer_falls_back_to_listed_urls() {
-        let r2 = "https://cdn.turingmirror.com/f/rvc-fabric/RVC-Fabric-Setup-1.9.0.exe";
+        let r2 = "https://cdn.mirafuwa.com/f/rvc-fabric/RVC-Fabric-Setup-1.9.0.exe";
         let ms = "https://modelscope.cn/models/Kara251/kara-rvc-model/resolve/abc/fabric/setup/RVC-Fabric-Setup-1.9.0.exe";
         let raw = json!({"platforms": {"windows-x86_64": {
             "url": r2,

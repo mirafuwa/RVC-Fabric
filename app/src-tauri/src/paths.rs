@@ -19,7 +19,7 @@ fn looks_like_root(p: &Path) -> bool {
 /// Product root: install dir (exe parent) or repo root (dev).
 pub fn product_root() -> PathBuf {
     // 1) Env override (dev / packaging tests)
-    if let Ok(v) = std::env::var("TM_VOICE_ROOT") {
+    if let Ok(v) = std::env::var("MIRAFUWA_VOICE_ROOT") {
         let p = PathBuf::from(v);
         if looks_like_root(&p) {
             return p;
@@ -769,7 +769,7 @@ mod cache_clear_tests {
         for name in [
             "svcf-abc",
             "gpt-sovits-x",
-            "trm-fps-y",
+            "mirafuwa-fps-y",
             "python-3.11.tmp",
             "Microsoft-Update.part",
             "some-users-own-file.tmp",

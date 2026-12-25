@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { invoke } from "../lib/invoke";
 import { setSubmissionsAccount, submissionsAccount } from "../lib/submissionsCache";
-import { Avatar, ConfirmDialog, useMenu, useNotify, type MenuItem } from "trm-ui";
+import { Avatar, ConfirmDialog, useMenu, useNotify, type MenuItem } from "mirafuwa-ui";
 import { dataUrlBytes, publication, publicationError, type Permissions } from "../lib/communityPublication";
 import { useCommunityError } from "./review/useReviewPage";
 import { CommunityAvatarDialog, useAvatarPicker } from "./CommunityAvatarDialog";

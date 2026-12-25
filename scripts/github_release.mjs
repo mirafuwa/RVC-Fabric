@@ -18,7 +18,7 @@ if (checksum !== verified.sha256 + '  ' + name) throw new Error('Setup checksum 
 const notes = readFileSync(new URL('../docs/releases/' + version + '.md', import.meta.url), 'utf8').trim();
 if (!notes) throw new Error('Add release notes before preparing the release.');
 
-const url = 'https://github.com/Turing-Mirror/RVC-Fabric/releases/download/v' + version + '/' + name;
+const url = 'https://github.com/mirafuwa/RVC-Fabric/releases/download/v' + version + '/' + name;
 const updater = {
   version,
   release,

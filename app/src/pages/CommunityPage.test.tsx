@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { NoticeProvider, Notices } from "trm-ui";
+import { NoticeProvider, Notices } from "mirafuwa-ui";
 import { I18nProvider } from "../i18n";
 import { ensurePack } from "../i18n/dict";
 import { editListingDraft, newDraft, newVersionDraft, prepareSubmission, PUBLICATION_PAGE_SIZE, type CatalogModel, type CommunityAsset, type PublishedVersion } from "../lib/communityPublication";
 import type { StagedVoice, StoreVoice } from "../lib/voices";
-import { registerDialogHandler } from "trm-ui/fabric";
+import { registerDialogHandler } from "mirafuwa-ui/fabric";
 import { mount, tick, type Mounted } from "../test/dom";
 import { CommunityPage } from "./CommunityPage";
 import { setSubmissionsAccount } from "../lib/submissionsCache";
@@ -170,13 +170,13 @@ async function fill(scope: HTMLElement, label: string, value: string) {
 }
 
 function pane(host: ParentNode, id: string) {
-  return host.querySelector<HTMLElement>(`[data-trm-pane="${id}"]`)!;
+  return host.querySelector<HTMLElement>(`[data-mirafuwa-pane="${id}"]`)!;
 }
 
 it("switches the block beside the release notes between release notes and announcements", async () => {
   const announcement = {
     id: "maintenance",
-    productId: "com.turingmirror.rvcfabric",
+    productId: "com.mirafuwa.rvcfabric",
     level: "important" as const,
     minVersion: null,
     maxVersion: null,
@@ -228,7 +228,7 @@ it.each([
   const entry = { ...listing, installed, update_available: updateAvailable };
   const host = await openCommunity();
   const catalogButtons = [...pane(host, "catalog").querySelectorAll("button")].map(node => node.textContent?.trim());
-  expect(catalogButtons).not.toContain("TRM source");
+  expect(catalogButtons).not.toContain("Mirafuwa source");
   expect(catalogButtons).toContain("Community");
   expect(catalogButtons).toContain("Third-party");
   expect(catalogButtons).toContain("By time");
@@ -369,7 +369,7 @@ it("keeps one published read across status switches and preserves results during
   const host = await openCommunity();
   await act(async () => button("Test publisher", host).click());
   await act(async () => button("My submissions", document.querySelector<HTMLElement>('[role="menu"]:not([inert])')!).click());
-  const list = host.querySelector<HTMLElement>('[data-trm-pane="submissions"]')!;
+  const list = host.querySelector<HTMLElement>('[data-mirafuwa-pane="submissions"]')!;
 
   await act(async () => button("Published", list).click());
   expect(ownedReads).toBe(1);
@@ -427,7 +427,7 @@ it("can jump straight to the last owned page and return from the public author p
   const host = await openCommunity();
   await act(async () => button(publisher.displayName, host).click());
   await act(async () => button("My submissions", document.body).click());
-  const submissions = host.querySelector<HTMLElement>('[data-trm-pane="submissions"]')!;
+  const submissions = host.querySelector<HTMLElement>('[data-mirafuwa-pane="submissions"]')!;
   await act(async () => button("Published", submissions).click());
   expect(submissions.querySelector("article")?.textContent).toContain("First result");
   await act(async () => button("18", submissions).click());
@@ -437,7 +437,7 @@ it("can jump straight to the last owned page and return from the public author p
   expect(submissions.querySelector("article")?.textContent).toContain("Last model");
   expect(submissions.querySelector('[aria-current="page"]')?.textContent).toBe("18");
   await act(async () => button("Author page", submissions).click());
-  const author = host.querySelector<HTMLElement>('[data-trm-pane="author"]')!;
+  const author = host.querySelector<HTMLElement>('[data-mirafuwa-pane="author"]')!;
   expect(author.hidden).toBe(false);
   expect(author.querySelector("h2")?.textContent).toContain("Public name");
   expect(author.querySelector("article")?.textContent).toContain("First model");
@@ -493,20 +493,20 @@ it("manages an owned model in My submissions and requires its updated ZIP for a 
   const host = await openCommunity();
   await act(async () => button("Test publisher", host).click());
   await act(async () => button("My submissions", document.body).click());
-  const publications = host.querySelector<HTMLElement>('[data-trm-pane="submissions"]')!;
+  const publications = host.querySelector<HTMLElement>('[data-mirafuwa-pane="submissions"]')!;
   await act(async () => button("Published", publications).click());
   expect(invoke).toHaveBeenCalledWith("community_publication", { request: { action: "owned", page: 1, limit: 16 } });
 
   await act(async () => button("View", publications).click());
-  const detail = host.querySelector<HTMLElement>('[data-trm-pane="model"]')!;
+  const detail = host.querySelector<HTMLElement>('[data-mirafuwa-pane="model"]')!;
   expect(button("Edit listing", detail)).toBeDefined();
   expect(button("New version", detail)).toBeDefined();
   await act(async () => button("Edit listing", detail).click());
-  const listingEditor = host.querySelector<HTMLElement>('[data-trm-pane="publish"]')!;
+  const listingEditor = host.querySelector<HTMLElement>('[data-mirafuwa-pane="publish"]')!;
   expect(listingEditor.querySelector("h2")?.textContent).toContain("Edit listing");
   expect(listingEditor.querySelector<HTMLTextAreaElement>('textarea[aria-label="Description"]')?.value).toBe(asset.description);
   expect(listingEditor.querySelector('input[aria-label="Link name"]')).toBeNull();
-  expect(listingEditor.querySelector<HTMLElement>('[data-trm-pane="details"]')?.hidden).toBe(false);
+  expect(listingEditor.querySelector<HTMLElement>('[data-mirafuwa-pane="details"]')?.hidden).toBe(false);
 
   await act(async () => listingEditor.querySelector<HTMLButtonElement>('h2 button')!.click());
   await act(async () => detail.querySelector<HTMLButtonElement>('h2 button')!.click());
@@ -516,7 +516,7 @@ it("manages an owned model in My submissions and requires its updated ZIP for a 
   const actions = document.querySelector<HTMLElement>('[role="menu"]:not([inert])')!;
   await act(async () => button("New version", actions).click());
   expect(invoke).toHaveBeenCalledWith("community_publication", { request: { action: "version", id: asset.id, versionId: current.id } });
-  const editor = host.querySelector<HTMLElement>('[data-trm-pane="publish"]')!;
+  const editor = host.querySelector<HTMLElement>('[data-mirafuwa-pane="publish"]')!;
   expect(editor.textContent).toContain("Current version: v1");
   expect(editor.textContent).toContain(path);
   expect(editor.textContent).toContain("fixed-revision-for-v1");

@@ -1,1 +1,1 @@
-export { Ring, type RingSegment } from "trm-ui";
+export { Ring, type RingSegment } from "mirafuwa-ui";

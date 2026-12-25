@@ -1,7 +1,7 @@
 import type { TrainingCopy } from "../lib/diagnosticActions";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "../lib/invoke";
-import { TextInput } from "trm-ui";
+import { TextInput } from "mirafuwa-ui";
 import { activeJob, latestExperimentJob, useTrainingQueue } from "../lib/trainQueue";
 import { TrainingQueue } from "./TrainingQueue";
 import { Btn, HelpMark } from "./ui";
@@ -14,8 +14,8 @@ import { ErrorDialog, InlineRowError } from "./ErrorNote";
 import { ToolActions, ToolBody, ToolTitleActions } from "./ToolWindow";
 import { t } from "../i18n/t";
 import { listText } from "../lib/text";
-import { pickPath } from "trm-ui/fabric";
-import { askConfirm } from "trm-ui/fabric";
+import { pickPath } from "mirafuwa-ui/fabric";
+import { askConfirm } from "mirafuwa-ui/fabric";
 import { auditionVoice } from "../lib/audition";
 import { TOOL_BOX } from "./Select";
 

@@ -7,7 +7,7 @@ Three product package kinds (运营/打包必须遵守)::
 2. **full_package** (全量发行包) — 含 Runtime，**禁止**软件内静默覆盖；只引导外链/下载后手动解压
 3. **voice_pack** / **voice_files** (音色) — 装入 User_Data/models/<id>/
 
-Zip 根目录可放 ``tm_package.json`` 声明类型（推荐）；也可由 catalog 字段指定。
+Zip 根目录可放 ``mirafuwa_package.json`` 声明类型（推荐）；也可由 catalog 字段指定。
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ PACKAGE_TYPES = frozenset(
     {PKG_GUI_PATCH, PKG_FULL, PKG_VOICE_PACK, PKG_VOICE_FILES}
 )
 
-# Alias map (catalog / tm_package.json 可用的别名)
+# Alias map (catalog / mirafuwa_package.json 可用的别名)
 TYPE_ALIASES: dict[str, str] = {
     "gui_patch": PKG_GUI_PATCH,
     "incremental": PKG_GUI_PATCH,
@@ -49,7 +49,9 @@ TYPE_ALIASES: dict[str, str] = {
 }
 
 # Manifest filename inside zip (UTF-8 JSON)
-TM_PACKAGE_JSON = "tm_package.json"
+MIRAFUWA_PACKAGE_JSON = "mirafuwa_package.json"
+LEGACY_PACKAGE_JSON = "tm_package.json"
+TM_PACKAGE_JSON = MIRAFUWA_PACKAGE_JSON
 FABRIC_VOICE_AUTHOR = "Kara251"
 FABRIC_VOICE_AUTHOR_URL = "https://space.bilibili.com/6652330"
 
@@ -117,7 +119,7 @@ VOICE_INDEX_EXTS = (".index",)
 VOICE_COVER_NAMES = ("cover.png", "cover.jpg", "cover.jpeg", "cover.webp")
 VOICE_CONFIG_NAME = "config.json"
 
-# Voice pack / installed sidecar identity fields (config.json or tm_package.json)
+# Voice pack / installed sidecar identity fields (config.json or mirafuwa_package.json)
 # Required product fields for RVC Fabric released packs:
 #   name, author, author_url, date (YYMMDD), cover (local path in pack)
 VOICE_META_KEYS: tuple[str, ...] = (
@@ -136,8 +138,8 @@ def normalize_package_type(raw: str, *, default: str = PKG_GUI_PATCH) -> str:
     return TYPE_ALIASES.get(s, s if s in PACKAGE_TYPES else default)
 
 
-def read_zip_tm_package(zip_path: Path) -> dict[str, Any]:
-    """Read tm_package.json from zip root if present."""
+def read_zip_mirafuwa_package(zip_path: Path) -> dict[str, Any]:
+    """Read mirafuwa_package.json (falling back to legacy tm_package.json) from zip root if present."""
     zip_path = Path(zip_path)
     if not zip_path.is_file():
         return {}
@@ -145,10 +147,12 @@ def read_zip_tm_package(zip_path: Path) -> dict[str, Any]:
         with zipfile.ZipFile(zip_path, "r") as zf:
             names = {n.replace("\\", "/") for n in zf.namelist()}
             # root or single top-folder
-            candidates = [TM_PACKAGE_JSON]
-            for n in names:
-                if n.endswith("/" + TM_PACKAGE_JSON) and n.count("/") == 1:
-                    candidates.append(n)
+            candidates: list[str] = []
+            for manifest_name in (MIRAFUWA_PACKAGE_JSON, LEGACY_PACKAGE_JSON):
+                candidates.append(manifest_name)
+                for n in names:
+                    if n.endswith("/" + manifest_name) and n.count("/") == 1:
+                        candidates.append(n)
             for c in candidates:
                 if c in names or c in zf.namelist():
                     try:
@@ -161,9 +165,12 @@ def read_zip_tm_package(zip_path: Path) -> dict[str, Any]:
     return {}
 
 
+read_zip_tm_package = read_zip_mirafuwa_package
+
+
 def detect_zip_package_type(zip_path: Path) -> str:
-    """Infer package type from tm_package.json or zip contents."""
-    meta = read_zip_tm_package(zip_path)
+    """Infer package type from mirafuwa_package.json or zip contents."""
+    meta = read_zip_mirafuwa_package(zip_path)
     if meta.get("package_type") or meta.get("type") or meta.get("kind"):
         return normalize_package_type(
             str(meta.get("package_type") or meta.get("type") or meta.get("kind"))
@@ -206,7 +213,9 @@ def gui_member_allowed(name: str) -> Optional[str]:
         return None
     # strip single top-level folder if it's only packaging wrapper (optional later)
     low = n.lower()
-    if low == TM_PACKAGE_JSON or low.endswith("/" + TM_PACKAGE_JSON):
+    if low in (MIRAFUWA_PACKAGE_JSON, LEGACY_PACKAGE_JSON) or low.endswith(
+        ("/" + MIRAFUWA_PACKAGE_JSON, "/" + LEGACY_PACKAGE_JSON)
+    ):
         return None  # meta not installed into product
     for b in GUI_BLOCKED_PREFIXES:
         if low.startswith(b):
@@ -245,7 +254,7 @@ def normalize_yymmdd(raw: Any) -> str:
 
 
 def normalize_voice_meta(data: Any) -> dict[str, str]:
-    """Extract voice identity fields from pack config / tm_package / catalog.
+    """Extract voice identity fields from pack config / mirafuwa_package / catalog.
 
     Canonical keys: name, author, author_url, date (YYMMDD), cover (relative
     path), series (系列包名，如 Mygo / VOCALOID).
@@ -314,7 +323,7 @@ def voice_pack_layout_help() -> str:
         "  *.pth             （必需）\n"
         "  *.index           （可选，与 .pth 同级）\n"
         "  cover.jpg|png     （封面，路径写在 config.cover）\n"
-        "  tm_package.json   （可选，package_type=voice_pack）\n"
+        "  mirafuwa_package.json （可选，package_type=voice_pack）\n"
         "config.json 字段：\n"
         "  name        音色名称\n"
         "  author      作者\n"
@@ -328,7 +337,7 @@ def voice_pack_layout_help() -> str:
 def gui_patch_layout_help() -> str:
     return (
         "增量 GUI 包 zip 结构（路径相对软件根目录）：\n"
-        "  tm_package.json\n"
+        "  mirafuwa_package.json\n"
         "  launcher/...\n"
         "  configs/...\n"
         "  tools/...\n"
@@ -346,7 +355,7 @@ def full_package_policy_help() -> str:
     )
 
 
-def tm_package_template(package_type: str, **extra: Any) -> dict[str, Any]:
+def mirafuwa_package_template(package_type: str, **extra: Any) -> dict[str, Any]:
     t = normalize_package_type(package_type)
     base: dict[str, Any] = {
         "schema": 1,

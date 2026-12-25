@@ -26,13 +26,13 @@ import {
   useStoreJobs,
   type VoiceProg,
 } from "../lib/storeJobs";
-import { SearchBox } from "trm-ui";
+import { SearchBox } from "mirafuwa-ui";
 import { Btn, Warn } from "./ui";
 import { Select, Toggle } from "./controls";
 import { SegmentControl } from "./SegmentControl";
 import { Pager } from "./Pager";
 import { CatalogTransition } from "./CatalogTransition";
-import { Avatar, CatalogCover, Collapse, useDir, useMenu, usePageActive, usePaneOn, type MenuItem } from "trm-ui";
+import { Avatar, CatalogCover, Collapse, useDir, useMenu, usePageActive, usePaneOn, type MenuItem } from "mirafuwa-ui";
 import { resolveCover, useCoverCache } from "../lib/cover";
 import { t, getTLocale } from "../i18n/t";
 import {
@@ -52,7 +52,7 @@ import {
   formatLocalizedList,
   voiceReleaseDate,
 } from "../lib/voiceDisplay";
-import { askConfirm } from "trm-ui/fabric";
+import { askConfirm } from "mirafuwa-ui/fabric";
 import { authorLinkName } from "../lib/communityPublication";
 import { openExternal } from "../lib/external";
 import { AuthorsDialog } from "./AuthorsDialog";
@@ -185,7 +185,7 @@ export function StoreSection({ reloadToken, onInstalled, onAuthor, onOpenModel, 
   /** 第三方下完后滚到「确认安装」那张卡。 */
   const [scrollToId, setScrollToId] = useState("");
   // 官方源同样要过一次须知。第三方那条讲的是「来源不可信、pickle 有风险」，
-  // 是安全问题；这一条讲的是声音权利，跟音色从哪来无关 —— 图灵镜自己训练的
+  // 是安全问题；这一条讲的是声音权利，跟音色从哪来无关 —— Mirafuwa 自己训练的
   // 音色一样是拿别人的声音训出来的。两条内容不同，但都只弹一次。
   const [officialAck, setOfficialAck] = useState(false);
   // 已下载但还没装的第三方音色。第三方 .pth 是 pickle，加载即执行代码，

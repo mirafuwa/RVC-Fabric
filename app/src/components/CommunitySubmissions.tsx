@@ -1,7 +1,7 @@
 import { useErrorNoticeEffect } from "./ErrorNote";
 import { diagnosticOf, errorSummary } from "../lib/diagnostics";
 import { useEffect, useRef, useState } from "react";
-import { useI18n as useUiI18n, ConfirmDialog, SegmentControl, useMenu, useNotify, usePageActive, usePaneOn, type MenuItem } from "trm-ui";
+import { useI18n as useUiI18n, ConfirmDialog, SegmentControl, useMenu, useNotify, usePageActive, usePaneOn, type MenuItem } from "mirafuwa-ui";
 import { useI18n } from "../i18n";
 import { PUBLICATION_PAGE_SIZE, publication, publicationError, type CatalogModel, type Draft, type ReviewState, type Submission } from "../lib/communityPublication";
 import { submissionsAccount, useSubmissionsCache } from "../lib/submissionsCache";

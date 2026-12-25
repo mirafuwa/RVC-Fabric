@@ -75,9 +75,9 @@ class Pipeline(object):
         )
         self.device = config.device
         # DirectML 长段必炸（空报错），先把窗口收到安全档；用户显式指定的
-        # TM_VC_X_MAX 不覆盖。实时路径不走这里（块级几何在 rtrvc 手里）。
+        # MIRAFUWA_VC_X_MAX 不覆盖。实时路径不走这里（块级几何在 rtrvc 手里）。
         try:
-            forced = int((os.environ.get("TM_VC_X_MAX") or "").strip() or "0")
+            forced = int((os.environ.get("MIRAFUWA_VC_X_MAX") or "").strip() or "0")
         except ValueError:
             forced = 0
         windows, dml_clamped = clamp_windows_for_dml(

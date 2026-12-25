@@ -1,7 +1,7 @@
 import { useErrorNoticeEffect } from "../components/ErrorNote";
 import { errorWithTitle } from "../lib/diagnostics";
 import { useCallback, useEffect, useRef, useState, memo } from "react";
-import { CoverPlaceholder, ThumbImage, usePageLeave } from "trm-ui";
+import { CoverPlaceholder, ThumbImage, usePageLeave } from "mirafuwa-ui";
 import { Btn, Block, PagePad } from "../components/ui";
 import { dspTips } from "../lib/dspTips";
 import { useConfigSnapshot } from "../hooks/useConfigSnapshot";

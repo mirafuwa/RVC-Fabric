@@ -7,7 +7,7 @@ import { errorWithTitle } from "../lib/diagnostics";
 import { listen } from "../lib/listen";
 import { dropListen } from "../lib/tauriListen";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Icon, SearchBox, TextArea, TextInput } from "trm-ui";
+import { Icon, SearchBox, TextArea, TextInput } from "mirafuwa-ui";
 import { Btn, HelpMark } from "./ui";
 import { Collapse, Leave } from "./Presence";
 import { ErrorDialog, InlineRowError, useErrorNotice } from "./ErrorNote";
@@ -16,10 +16,10 @@ import { CatalogTransition } from "./CatalogTransition";
 import { SegmentControl } from "./SegmentControl";
 import { ToolActions, ToolBody, ToolTitleActions } from "./ToolWindow";
 import { t } from "../i18n/t";
-import { pickPath } from "trm-ui/fabric";
+import { pickPath } from "mirafuwa-ui/fabric";
 import { openHelpSection } from "../lib/helpNav";
 import { listVoices, type VoiceModel } from "../lib/voices";
-import { askConfirm, askPrompt } from "trm-ui/fabric";
+import { askConfirm, askPrompt } from "mirafuwa-ui/fabric";
 import { openDownloadModels } from "../lib/downloadModels";
 import { AudioTrimEditor, canTrimAudio } from "./AudioTrim";
 import { MoreMenuPopup, type PopupAnchor } from "./MoreMenu";
@@ -1658,7 +1658,7 @@ function StsSection() {
                       {/* design-allow: 勾选框样式与 Toggle 不同。 */}
                       <input
                         type="checkbox"
-                        className="trm-check"
+                        className="mirafuwa-check"
                         checked={s.recursive}
                         disabled={running || recording}
                         onChange={(e) => void toggleRecursive(s.id, e.target.checked)}
@@ -1856,7 +1856,7 @@ function StsSection() {
                   {/* design-allow: 勾选框样式与 Toggle 不同。 */}
                   <input
                     type="checkbox"
-                    className="trm-check shrink-0"
+                    className="mirafuwa-check shrink-0"
                     checked={checked.has(f.path)}
                     disabled={running || recording}
                     // Shift 连选取点击时的 shiftKey；click 里拦下默认切换，

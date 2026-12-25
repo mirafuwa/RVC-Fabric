@@ -15,7 +15,7 @@ WORK = ROOT / "User_Data/e2e-ms-all"
 SOURCES = {
     "rvc_cnb": "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases/-/git/raw/main/index.json",
     "gsv_cnb": "https://cnb.cool/Turing-Mirror/GPT-SoVITS-Fabric-Releases/-/git/raw/main/index.json",
-    "gsv_web": "https://www.turingmirror.com/releases/gpt-sovits-fabric/index.json",
+    "gsv_web": "https://cdn.mirafuwa.com/releases/gpt-sovits-fabric/index.json",
 }
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) RVCFabric/1.8.2"
 

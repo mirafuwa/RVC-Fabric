@@ -1,1 +1,1 @@
-export { Tooltip, HelpMark } from "trm-ui";
+export { Tooltip, HelpMark } from "mirafuwa-ui";

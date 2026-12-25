@@ -1,7 +1,7 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { invoke } from "./invoke";
 import type { Config } from "./config";
-import { NEUTRAL_TONE, sampleWallpaper } from "trm-ui";
+import { NEUTRAL_TONE, sampleWallpaper } from "mirafuwa-ui";
 
 /**
  * 外观：配色 + 背景图 + 磨砂 + 不透明度。

@@ -77,7 +77,7 @@ foreach ($c in $vcList) {
 
 if ($vcvars) {
     Write-Ok ("MSVC vcvars64: " + $vcvars)
-    $env:TM_VCVARS = $vcvars
+    $env:MIRAFUWA_VCVARS = $vcvars
 } else {
     Write-Bad "vcvars64.bat not found (need VS C++ build tools)"
     $devOk = $false

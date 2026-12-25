@@ -7,7 +7,7 @@ import {
   useNotify,
   type ErrorNoteAction,
   type ErrorNoteContent,
-} from "trm-ui";
+} from "mirafuwa-ui";
 import {
   actionsFor,
   contentFor,

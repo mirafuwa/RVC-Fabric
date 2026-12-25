@@ -27,9 +27,9 @@ os.chdir(ROOT)
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-os.environ["TM_REALTIME_WORKER"] = "1"
-os.environ["TM_WORKER_KIND"] = "dsp"
-os.environ.setdefault("TM_VOICE_ROOT", str(ROOT))
+os.environ["MIRAFUWA_REALTIME_WORKER"] = "1"
+os.environ["MIRAFUWA_WORKER_KIND"] = "dsp"
+os.environ.setdefault("MIRAFUWA_VOICE_ROOT", str(ROOT))
 
 
 def _log(msg: str, *args) -> None:

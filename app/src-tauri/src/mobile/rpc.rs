@@ -1,6 +1,6 @@
 use super::*;
 use control::{Input, Route};
-use trm_app_protocol::lan::{devices::DeviceEvent, lease::LeaseEvent};
+use mirafuwa_app_protocol::lan::{devices::DeviceEvent, lease::LeaseEvent};
 
 pub struct LocalOperation {
     service: Arc<Service>,

@@ -19,11 +19,11 @@
 
 #define MyAppName "RVC Fabric"
 #define MyAppNameCN "RVC Fabric"
-#define MyAppVersion "1.9.9"
+#define MyAppVersion "2.0.0"
 ; Windows 版本资源只接受纯数字 a.b.c.d
-#define MyAppVerNum "1.9.9.0"
-#define MyAppPublisher "Turing-Mirror"
-#define MyAppURL "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases"
+#define MyAppVerNum "2.0.0.0"
+#define MyAppPublisher "Mirafuwa"
+#define MyAppURL "https://www.mirafuwa.com/"
 #define MyAppId "{{A1B2C3D4-E5F6-4789-ABCD-EF1234567890}"
 
 ; Payload 由 scripts/build_setup.py 生成（相对本 .iss 的路径）
@@ -124,20 +124,13 @@ Type: files; Name: "{autodesktop}\{#MyAppName} 启动器.lnk"
 
 [Registry]
 ; NSIS OTA 定位键：Tauri 的 NSIS 安装器（OTA 签名包）安装前会读
-; HKCU\Software\Turing-Mirror\RVC Fabric 的默认值当作「上次安装目录」。
+; HKCU\Software\Mirafuwa\RVC Fabric 的默认值当作「上次安装目录」。
 ; Setup 装到自定义目录的用户靠它让 OTA 装回同一目录，否则 NSIS 会按
 ; 全新安装落到 %LOCALAPPDATA%\RVC Fabric，Runtime / engine-core 全部重下。
 ;
-; 键名里的「Turing-Mirror」必须和 NSIS 的 MANUFACTURER 一模一样，而
-; MANUFACTURER 不是随便起的名字，tauri-bundler 是这么算的：
-;
-;   settings.publisher().unwrap_or_else(|| bundle_id.split('.').nth(1)...)
-;
-; publisher 不填的话就取 identifier 的第二段 —— com.turingmirror.rvcfabric
-; 会算出「turingmirror」，和这里的「Turing-Mirror」差一个连字符，注册表
-; 当成两个不同的键，这条就白写了。所以 tauri.conf.json 里显式写了
-; "publisher": "Turing-Mirror"。改任何一边都要同时改另一边。
-Root: HKCU; Subkey: "Software\Turing-Mirror\RVC Fabric"; ValueType: string; ValueName: ""; ValueData: "{app}"; Flags: uninsdeletevalue
+; 键名里的「Mirafuwa」必须和 NSIS 的 MANUFACTURER 一模一样，与
+; tauri.conf.json 里的 "publisher": "Mirafuwa" 保持一致。
+Root: HKCU; Subkey: "Software\Mirafuwa\RVC Fabric"; ValueType: string; ValueName: ""; ValueData: "{app}"; Flags: uninsdeletevalue
 
 [Files]
 ; 通用薄包：RVC Fabric.exe + 可替换的 frontend/ + 引擎源码
@@ -245,9 +238,8 @@ begin
     '  "use_dml": ' + UseDml + ',' + #13#10 +
     '  "tagged": false,' + #13#10 +
     '  "install_via": "inno_setup",' + #13#10 +
-    '  "runtime_channel": "cnb_release",' + #13#10 +
-    '  "runtime_release_tag": "RVC-runtime",' + #13#10 +
-    '  "cnb_repo": "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases"' + #13#10 +
+    '  "runtime_channel": "modelscope",' + #13#10 +
+    '  "runtime_release_tag": "RVC-runtime"' + #13#10 +
     '}';
   WriteTextFile(Path, Json);
   Log('Wrote ' + Path);

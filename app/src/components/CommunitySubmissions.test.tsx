@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, type ComponentProps, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { NoticeProvider } from "trm-ui";
+import { NoticeProvider } from "mirafuwa-ui";
 import { I18nProvider } from "../i18n";
 import { ensurePack } from "../i18n/dict";
 import { mount, tick, type Mounted } from "../test/dom";
@@ -14,8 +14,8 @@ import { CommunitySubmissions } from "./CommunitySubmissions";
 const invoke = vi.hoisted(() => vi.fn());
 const activity = vi.hoisted(() => ({ active: true }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke, convertFileSrc: (path: string) => path }));
-vi.mock("trm-ui", async (original) => ({
-  ...await original<typeof import("trm-ui")>(),
+vi.mock("mirafuwa-ui", async (original) => ({
+  ...await original<typeof import("mirafuwa-ui")>(),
   usePageActive: () => activity.active,
   usePaneOn: () => true,
 }));
@@ -91,7 +91,7 @@ beforeEach(async () => {
   activity.active = true;
   pendingFrames = [];
   Object.assign(window, { __TAURI_INTERNALS__: {} });
-  localStorage.setItem("trm.ui.locale", "en-US");
+  localStorage.setItem("mirafuwa.ui.locale", "en-US");
   await ensurePack("en-US");
   invoke.mockReset().mockImplementation(async (command, args) => {
     if (command === "config_get") return { ui_locale: "en-US", ui_locale_picked: true };
@@ -111,7 +111,7 @@ afterEach(() => {
   setSubmissionsAccount(null);
   vi.useRealTimers();
   vi.restoreAllMocks();
-  localStorage.removeItem("trm.ui.locale");
+  localStorage.removeItem("mirafuwa.ui.locale");
   Reflect.deleteProperty(window, "__TAURI_INTERNALS__");
 });
 

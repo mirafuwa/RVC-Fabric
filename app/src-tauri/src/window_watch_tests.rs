@@ -74,7 +74,7 @@ fn tool_frame_from_worker_frame_geometry_and_main_window() {
                 .shadow(false)
                 .inner_size(720.0, 640.0)
                 .data_directory(
-                    std::env::temp_dir().join(format!("trm-frame-test-{}", std::process::id())),
+                    std::env::temp_dir().join(format!("mirafuwa-frame-test-{}", std::process::id())),
                 )
                 .build()?;
                 let w = win.clone();

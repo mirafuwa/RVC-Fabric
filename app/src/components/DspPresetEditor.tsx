@@ -2,7 +2,7 @@ import { useErrorNoticeEffect } from "./ErrorNote";
 import { diagnosticOf } from "../lib/diagnostics";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invokeFor } from "../lib/invoke";
-import { TextInput } from "trm-ui";
+import { TextInput } from "mirafuwa-ui";
 import { RangeBar, SliderValue } from "./controls";
 import { Btn, HelpMark } from "./ui";
 import { dspTips } from "../lib/dspTips";

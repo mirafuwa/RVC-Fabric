@@ -35,10 +35,10 @@ def looks_like_nvidia(name: str) -> bool:
 
 
 def nvidia_names_from_env(environ=None) -> list:
-    """壳层写入的 ``TM_NVIDIA_GPUS``（``|`` 分隔）。没有或空则 []。"""
+    """壳层写入的 ``MIRAFUWA_NVIDIA_GPUS``（``|`` 分隔）。没有或空则 []。"""
     import os
 
-    raw = (environ if environ is not None else os.environ).get("TM_NVIDIA_GPUS", "")
+    raw = (environ if environ is not None else os.environ).get("MIRAFUWA_NVIDIA_GPUS", "")
     raw = str(raw or "").strip()
     if not raw:
         return []

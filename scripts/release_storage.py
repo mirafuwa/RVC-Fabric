@@ -13,13 +13,18 @@ from urllib.error import HTTPError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
-CDN_BASE = "https://cdn.turingmirror.com/f"
-BUCKET = "trm-releases"
+CDN_BASE = "https://cdn.mirafuwa.com/f"
+RELEASES_BASE = "https://cdn.mirafuwa.com/releases"
+BUCKET = "mirafuwa-releases"
 MIME = "application/vnd.microsoft.portable-executable"
 
 
 def installer_url(slug: str, name: str) -> str:
     return f"{CDN_BASE}/{slug}/{quote(name)}"
+
+
+def release_file_url(slug: str, name: str) -> str:
+    return f"{RELEASES_BASE}/{slug}/{quote(name)}"
 
 
 def download_identity(url: str) -> tuple[str, int] | None:
@@ -44,11 +49,11 @@ class R2Publisher:
         self.headers = None
 
     def wrangler(self, *args: str, capture: bool = False):
-        executable = os.environ.get("TRM_WRANGLER") or shutil.which("wrangler")
+        executable = os.environ.get("MIRAFUWA_WRANGLER") or shutil.which("wrangler")
         if not executable:
-            local = Path(__file__).resolve().parents[2] / "TRM-Nexus/services/community/node_modules/wrangler/bin/wrangler.js"
+            local = Path(__file__).resolve().parents[2] / "Mirafuwa-Nexus/services/community/node_modules/wrangler/bin/wrangler.js"
             if not local.is_file():
-                raise RuntimeError("Install Wrangler or set TRM_WRANGLER to its executable or wrangler.js.")
+                raise RuntimeError("Install Wrangler or set MIRAFUWA_WRANGLER to its executable or wrangler.js.")
             executable = str(local)
         command = (["node", executable] if executable.endswith(".js") else [executable]) + list(args)
         result = subprocess.run(command, check=True, text=True, encoding="utf-8",
@@ -124,6 +129,18 @@ class R2Publisher:
         for key in obsolete:
             self.wrangler("r2", "object", "delete", f"{self.bucket}/{key}", "--remote")
 
+    def publish_release_file(self, name: str, source: Path, content_type: str = "application/json") -> str:
+        """Upload a release manifest JSON directly to R2 under `releases/<slug>/<name>`."""
+        with source.open("rb") as stream:
+            expected = hashlib.file_digest(stream, "sha256").hexdigest(), source.stat().st_size
+        key = f"releases/{self.slug}/{name}"
+        self.wrangler("r2", "object", "put", f"{self.bucket}/{key}",
+                      "--file", str(source), "--content-type", content_type, "--remote")
+        url = release_file_url(self.slug, name)
+        if download_identity(url) != expected:
+            raise ValueError("The CDN release manifest hash or size differs: " + name)
+        return url
+
 
 MS_SITE = "https://modelscope.cn"
 
@@ -132,7 +149,7 @@ class ModelScopeMirror:
     """Backup copy of a signed installer in a ModelScope model repo.
 
     The resolve URL pins the commit, so the address never changes once listed.
-    Uploads go through the `ms-hub` CLI and its saved login; set TRM_MS_HUB to
+    Uploads go through the `ms-hub` CLI and its saved login; set MIRAFUWA_MS_HUB to
     use another executable.
     """
 
@@ -159,9 +176,9 @@ class ModelScopeMirror:
         url = self.find(installer.name, sha256, size_bytes)
         if url:
             return url
-        executable = os.environ.get("TRM_MS_HUB") or shutil.which("ms-hub")
+        executable = os.environ.get("MIRAFUWA_MS_HUB") or shutil.which("ms-hub")
         if not executable:
-            raise RuntimeError("Install the ms-hub CLI or set TRM_MS_HUB.")
+            raise RuntimeError("Install the ms-hub CLI or set MIRAFUWA_MS_HUB.")
         subprocess.run([executable, "upload", self.repo, str(installer), f"{self.folder}/{installer.name}",
                         "--repo-type", "model", "--commit-message", f"Add {installer.name}",
                         "--disable-tqdm"], check=True)

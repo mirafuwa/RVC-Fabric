@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Btn, Select, TextInput, languageName } from "trm-ui";
+import { Btn, Select, TextInput, languageName } from "mirafuwa-ui";
 import { useI18n } from "../i18n";
 import { categoryTerm, NAME_LOCALES, type NameEntry } from "../lib/communityPublication";
 export { namesFromMetadata, namesToMetadata, type NameEntry } from "../lib/communityPublication";

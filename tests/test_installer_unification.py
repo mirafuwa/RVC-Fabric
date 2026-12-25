@@ -302,13 +302,25 @@ class InstallerHooks(unittest.TestCase):
         self.assertEqual(nsis.get("installMode"), "currentUser")
 
     def test_publisher_matches_the_registry_key_name(self):
-        """NSIS 的注册表键名取自 publisher。
+        """NSIS 的注册表键名取自 publisher。"""
+        self.assertEqual(conf()["bundle"]["publisher"], "Mirafuwa")
 
-        publisher 不填的话 tauri-bundler 会拿 identifier 的第二段
-        （com.turingmirror.rvcfabric → turingmirror），和 Turing-Mirror
-        差一个连字符，注册表当成两个不同的键，升级就定位不到安装目录。
-        """
-        self.assertEqual(conf()["bundle"]["publisher"], "Turing-Mirror")
+    def test_custom_nsis_template_falls_back_to_legacy_publisher_keys(self):
+        """2.0.0 必须通过自定义 NSIS 模板在确定 INSTDIR 前回退读旧发行商注册表键。"""
+        nsis = conf()["bundle"]["windows"]["nsis"]
+        self.assertEqual(nsis.get("template"), "installer-template.nsi")
+        tpl = (REPO / "app" / "src-tauri" / "installer-template.nsi").read_text(encoding="utf-8")
+        self.assertIn(r'!define LEGACY_MANUKEY_TM "Software\Turing-Mirror"', tpl)
+        self.assertIn(r'!define LEGACY_MANUKEY_LOWER "Software\turingmirror"', tpl)
+        restore = tpl[tpl.index("Function RestorePreviousInstallLocation") : tpl.index("Function Skip")]
+        self.assertIn("${MANUPRODUCTKEY}", restore)
+        self.assertIn("${LEGACY_MANUPRODUCTKEY_TM}", restore)
+        self.assertIn("${LEGACY_MANUPRODUCTKEY_LOWER}", restore)
+        self.assertIn('DeleteRegKey SHCTX "${LEGACY_MANUPRODUCTKEY_TM}"', tpl)
+        self.assertIn('DeleteRegKey SHCTX "${LEGACY_MANUPRODUCTKEY_LOWER}"', tpl)
+        hooks = HOOKS.read_text(encoding="utf-8-sig")
+        self.assertIn("${LEGACY_MANUPRODUCTKEY_TM}", hooks)
+        self.assertIn("${LEGACY_MANUPRODUCTKEY_LOWER}", hooks)
 
 
 if __name__ == "__main__":

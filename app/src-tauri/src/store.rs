@@ -1064,7 +1064,7 @@ fn write_voice_config(
             side.insert(k.clone(), v.clone());
         }
     }
-    trm_app_protocol::discovery::write_json(&dest_dir.join("config.json"), &side)
+    mirafuwa_app_protocol::discovery::write_json(&dest_dir.join("config.json"), &side)
         .map_err(|e| e.message)?;
     Ok(json!({
         "name": name,
@@ -2119,9 +2119,9 @@ mod tests {
             .to_string(),
         )
         .unwrap();
-        trm_app_protocol::discovery::write_json(
+        mirafuwa_app_protocol::discovery::write_json(
             &paths::user_data(&root).join("community_catalog_cache.json"),
-            &json!({ "url": "https://api.turingmirror.com/v1/community", "entries": [] }),
+            &json!({ "url": "https://api.mirafuwa.com/v1/community", "entries": [] }),
         )
         .unwrap();
 
@@ -2678,7 +2678,7 @@ mod tests {
             c.iter().any(|u| u.ends_with("/ch-banner/tp-yuuka.jpg")),
             "{c:?}"
         );
-        let community = "https://api.turingmirror.com/v1/community/assets/a/cover?v=1";
+        let community = "https://api.mirafuwa.com/v1/community/assets/a/cover?v=1";
         assert_eq!(cover_download_candidates(community), vec![community]);
     }
 }

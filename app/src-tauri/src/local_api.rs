@@ -11,7 +11,7 @@ use std::{
 };
 use tauri::{AppHandle, Listener, Manager};
 use tauri_plugin_opener::OpenerExt;
-use trm_app_protocol::{discovery::Installation, jobs::JobContext, *};
+use mirafuwa_app_protocol::{discovery::Installation, jobs::JobContext, *};
 include!(concat!(env!("OUT_DIR"), "/ui_dispatch.rs"));
 
 pub fn headless() -> bool {
@@ -81,11 +81,11 @@ fn result_roles(id: &str) -> &'static [&'static str] {
 }
 
 fn file() -> Value {
-    json!({ "type": "string", "minLength": 1, "x-trm-kind": "file", "x-trm-media": "audio" })
+    json!({ "type": "string", "minLength": 1, "x-mirafuwa-kind": "file", "x-mirafuwa-media": "audio" })
 }
 
 fn output() -> Value {
-    json!({ "type": "string", "x-trm-kind": "directory" })
+    json!({ "type": "string", "x-mirafuwa-kind": "directory" })
 }
 
 fn audio_format(formats: &[&str]) -> Value {
@@ -104,8 +104,8 @@ fn convert_input() -> Value {
         "modelPath": {
             "type": "string",
             "minLength": 1,
-            "x-trm-kind": "resource",
-            "x-trm-resource": "rvc.voice",
+            "x-mirafuwa-kind": "resource",
+            "x-mirafuwa-resource": "rvc.voice",
         },
         "indexPath": { "type": "string" },
         "pitch": {
@@ -113,7 +113,7 @@ fn convert_input() -> Value {
             "minimum": -48,
             "maximum": 48,
             "default": 0,
-            "x-trm-unit": "semitone",
+            "x-mirafuwa-unit": "semitone",
         },
         "f0method": {
             "type": "string",
@@ -133,8 +133,8 @@ fn separation_input() -> Value {
         "model": {
             "type": "string",
             "minLength": 1,
-            "x-trm-kind": "resource",
-            "x-trm-resource": "separation.model",
+            "x-mirafuwa-kind": "resource",
+            "x-mirafuwa-resource": "separation.model",
         },
         "format": audio_format(&["wav", "flac", "mp3", "m4a"]),
         "aggression": { "type": "integer", "minimum": 0, "maximum": 20, "default": 10 },
@@ -155,7 +155,7 @@ fn mixing_input() -> Value {
     with_output(json!({
         "tracks": {
             "type": "array",
-            "x-trm-default-items": 2,
+            "x-mirafuwa-default-items": 2,
             "minItems": 1,
             "maxItems": 16,
             "items": track,
@@ -229,7 +229,7 @@ pub fn manifest() -> Manifest {
         ),
     ];
     Manifest {
-        product_id: "com.turingmirror.rvcfabric".into(),
+        product_id: "com.mirafuwa.rvcfabric".into(),
         name: "RVC Fabric".into(),
         version: env!("CARGO_PKG_VERSION").into(),
         protocol: PROTOCOL,

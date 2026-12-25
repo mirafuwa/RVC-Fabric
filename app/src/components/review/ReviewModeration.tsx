@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Empty, Field, Filters, QueueList, Roll, Switch, TextArea, Workbench, WorkbenchDetail, WorkbenchItem, useNotify } from "trm-ui";
+import { Empty, Field, Filters, QueueList, Roll, Switch, TextArea, Workbench, WorkbenchDetail, WorkbenchItem, useNotify } from "mirafuwa-ui";
 import { useI18n } from "../../i18n";
 import { validUrl } from "../../lib/communityPublication";
 import { admin, type Claim, type Report } from "../../lib/communityReview";
@@ -39,18 +39,18 @@ export function ReviewModeration({ kind, onOpenModel }: { kind: Kind; onOpenMode
     <Workbench selected={current ? current.id : null} order={items.map((item) => item.id)} onBack={() => setSelected(null)}
       empty={<Empty icon="check" title={t("review.choose")} />}
       listHead={<>
-        <div className="trm-workbench-heading">
+        <div className="mirafuwa-workbench-heading">
           <h3><Roll value={t(`review.state.${state}`)} /></h3>
           <Btn text onClick={list.refresh}>{t("s.38108eaa1d")}</Btn>
         </div>
-        <div className="trm-workbench-filters">
+        <div className="mirafuwa-workbench-filters">
           <Filters value={state} onChange={(next) => { setState(next); setSelected(null); }}
             options={states.map((id) => ({ id, label: t(`review.state.${id}`) }))} />
         </div>
       </>}
       pager={(shown?.data.totalPages ?? 1) > 1 ? <Pager className="" page={shown?.page ?? 1} pages={shown?.data.totalPages ?? 1}
         onChange={(next) => { setSelected(null); list.setPage(next); }} /> : undefined}
-      list={<QueueList scope={shown?.filter ?? state} page={shown?.page ?? 1} order={states} className="trm-workbench-rows" items={items} keyOf={(item) => item.id}
+      list={<QueueList scope={shown?.filter ?? state} page={shown?.page ?? 1} order={states} className="mirafuwa-workbench-rows" items={items} keyOf={(item) => item.id}
         render={(item) => <WorkbenchItem selected={selected === item.id} onClick={() => setSelected(item.id)}
           title={kind === "reports" ? reasonLabel((item as Report).reason) : (item as Claim).upstreamUrl}
           meta={date(item.createdAt)} preview={"assetTitle" in item ? item.assetTitle : item.assetId} />}

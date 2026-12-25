@@ -9,11 +9,11 @@ use std::{
 use reqwest::{blocking::Client, Url};
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
-use trm_app_protocol::{ApiError, ApiResult};
+use mirafuwa_app_protocol::{ApiError, ApiResult};
 
-pub(crate) const PRODUCT_ID: &str = "com.turingmirror.rvcfabric";
+pub(crate) const PRODUCT_ID: &str = "com.mirafuwa.rvcfabric";
 pub(crate) const FAMILY: &str = "rvc";
-const COMMUNITY_API: &str = "https://api.turingmirror.com/v1/community";
+const COMMUNITY_API: &str = "https://api.mirafuwa.com/v1/community";
 /// Sent with every Community and Account request, so the service can tell releases apart.
 pub(crate) const USER_AGENT: &str = concat!("RVC-Fabric/", env!("CARGO_PKG_VERSION"));
 
@@ -51,7 +51,7 @@ pub(crate) fn configured_base(variable: &str, default: &str) -> Result<Url, Stri
 }
 
 fn api_base() -> Result<Url, String> {
-    configured_base("TRM_COMMUNITY_API_URL", COMMUNITY_API)
+    configured_base("MIRAFUWA_COMMUNITY_API_URL", COMMUNITY_API)
 }
 
 pub(crate) fn endpoint(api: &Url, segments: &[&str]) -> Url {
@@ -475,7 +475,7 @@ pub(crate) fn catalog(root: &Path, prefer_remote: bool) -> Value {
             let fetched = prefer_remote.then(|| load_entries(&api));
             match fetched {
                 Some(Ok(entries)) => {
-                    let _ = trm_app_protocol::discovery::write_json(
+                    let _ = mirafuwa_app_protocol::discovery::write_json(
                         &cache,
                         &json!({ "url": api.as_str(), "entries": entries }),
                     );
@@ -645,7 +645,7 @@ mod tests {
                 .take_while(|line| !line.is_empty())
                 .collect();
             assert!(request[0].starts_with("GET /v1/community/assets?"));
-            assert!(request[0].contains("productId=com.turingmirror.rvcfabric"));
+            assert!(request[0].contains("productId=com.mirafuwa.rvcfabric"));
             assert!(request
                 .iter()
                 .all(|line| !line.to_ascii_lowercase().starts_with("authorization:")));

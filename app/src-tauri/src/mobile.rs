@@ -24,7 +24,7 @@ use std::{
 };
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::{broadcast, Mutex as AsyncMutex};
-use trm_app_protocol::lan::lease::Holder;
+use mirafuwa_app_protocol::lan::lease::Holder;
 
 pub(super) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
@@ -102,7 +102,7 @@ pub struct Service {
     audio_generation: AtomicU64,
     audio_sequence: AtomicU64,
     audio_events: broadcast::Sender<AudioPacket>,
-    write_limit: trm_app_protocol::lan::limit::RateLimiter,
+    write_limit: mirafuwa_app_protocol::lan::limit::RateLimiter,
     firewall: Mutex<Option<String>>,
     listener: AsyncMutex<()>,
     network: Mutex<Option<(String, tokio::sync::oneshot::Sender<()>)>>,
@@ -178,8 +178,8 @@ fn create(backend: backend::Backend, root: PathBuf) -> Result<Arc<Service>, Stri
         audio_generation: AtomicU64::new(1),
         audio_sequence: AtomicU64::new(0),
         audio_events: broadcast::channel(32).0,
-        write_limit: trm_app_protocol::lan::limit::RateLimiter::new(
-            trm_app_protocol::lan::limit::LimitConfig {
+        write_limit: mirafuwa_app_protocol::lan::limit::RateLimiter::new(
+            mirafuwa_app_protocol::lan::limit::LimitConfig {
                 capacity: 60,
                 refill_per_second: 20.0,
                 ..Default::default()

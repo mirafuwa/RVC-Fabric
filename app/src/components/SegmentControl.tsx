@@ -1,1 +1,1 @@
-export { SegmentControl, type SegmentOption } from "trm-ui";
+export { SegmentControl, type SegmentOption } from "mirafuwa-ui";

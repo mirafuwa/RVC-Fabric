@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CoverPlaceholder, ThumbImage } from "trm-ui";
+import { CoverPlaceholder, ThumbImage } from "mirafuwa-ui";
 
 export function CommunityThumb({ title, src }: { title: string; src?: string }) {
   const [failed, setFailed] = useState<string>();

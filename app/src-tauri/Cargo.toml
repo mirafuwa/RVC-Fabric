@@ -1,8 +1,8 @@
 [package]
 name = "rvc-fabric"
-version = "1.9.9"
+version = "2.0.0"
 description = "RVC Fabric desktop shell (Tauri + React)"
-authors = ["Turing Mirror"]
+authors = ["Mirafuwa"]
 edition = "2021"
 # Extra [[bin]] (catalog-check) requires an explicit default for tauri build.
 default-run = "rvc-fabric"
@@ -12,7 +12,8 @@ name = "app_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-trm-app-protocol = { git = "https://github.com/Turing-Mirror/trm-app-protocol.git", rev = "b925a42d60a51b93cf6c1809e699e73cc2ff117a", features = ["codegen"] }
+# TODO(cutover-git-deps): switch to git = "https://github.com/mirafuwa/mirafuwa-app-protocol.git", rev = "5b0e039"
+mirafuwa-app-protocol = { path = "../../../trm-app-protocol", features = ["codegen"] }
 tauri-build = { version = "2", features = [] }
 
 [[bin]]
@@ -24,8 +25,10 @@ name = "catalog-check"
 path = "src/bin/catalog-check.rs"
 
 [dependencies]
-fabric-diagnostics = { git = "https://github.com/Turing-Mirror/fabric-diagnostics.git", rev = "606d114cac77f1bcd70abe45ed3a5fd64131f497" }
-trm-app-protocol = { git = "https://github.com/Turing-Mirror/trm-app-protocol.git", rev = "b925a42d60a51b93cf6c1809e699e73cc2ff117a", features = ["lan", "lan-tls"] }
+# TODO(cutover-git-deps): switch to git = "https://github.com/mirafuwa/fabric-diagnostics.git", rev = "0ebce9a"
+fabric-diagnostics = { path = "../../../fabric-diagnostics" }
+# TODO(cutover-git-deps): switch to git = "https://github.com/mirafuwa/mirafuwa-app-protocol.git", rev = "5b0e039"
+mirafuwa-app-protocol = { path = "../../../trm-app-protocol", features = ["lan", "lan-tls"] }
 fabric-audio = { path = "../audio-core" }
 rtrb = "=0.4.0"
 tauri = { version = "2", features = ["protocol-asset", "tray-icon", "image-png"] }

@@ -1,7 +1,7 @@
 import { useErrorNotice, useErrorNoticeEffect } from "../components/ErrorNote";
 import { errorWithTitle } from "../lib/diagnostics";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type ReactNode } from "react";
-import { Icon, Popover, SearchBox, TextInput, anchorOf, useLatest, usePageLeave, usePresence, type Anchor } from "trm-ui";
+import { Icon, Popover, SearchBox, TextInput, anchorOf, useLatest, usePageLeave, usePresence, type Anchor } from "mirafuwa-ui";
 import { invoke } from "../lib/invoke";
 import { listen } from "../lib/listen";
 import { Btn, PageHead, PagePad } from "../components/ui";
@@ -10,7 +10,7 @@ import { Collapse, Leave } from "../components/Presence";
 import { Curtain, FlowList } from "../components/Motion";
 import { HelpMark, Tooltip } from "../components/Tooltip";
 import { Select, Slider, SliderValue, Toggle } from "../components/controls";
-import { askConfirm } from "trm-ui/fabric";
+import { askConfirm } from "mirafuwa-ui/fabric";
 import { promptAudioTools } from "../lib/downloadModels";
 import { useI18n } from "../i18n";
 import { useAudioWaveform } from "../lib/useAudioWaveform";
@@ -604,7 +604,7 @@ export function AudioPage({ onOpenDeviceSettings }: Props = {}) {
               className="flex-1 min-w-[72px]" />
             <label title={t("audio.showExcluded")} className="min-w-0 flex items-center gap-1.5 px-3 rounded-[var(--rs)] shadow-[inset_0_0_0_1px_var(--line)] text-[12.5px] text-[var(--meta)] cursor-pointer">
               {/* design-allow: 勾选框样式与 Toggle 不同。 */}
-              <input type="checkbox" className="trm-check" checked={showExcluded} onChange={(e) => setShowExcluded(e.target.checked)} />
+              <input type="checkbox" className="mirafuwa-check" checked={showExcluded} onChange={(e) => setShowExcluded(e.target.checked)} />
               <span className="truncate">{t("audio.showExcluded")}</span>
             </label>
           </div>

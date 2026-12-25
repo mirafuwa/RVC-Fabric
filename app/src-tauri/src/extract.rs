@@ -225,9 +225,9 @@ impl Default for ArchiveLimits {
                 .unwrap_or(default)
         }
         Self {
-            total_bytes: configured("TM_ARCHIVE_MAX_TOTAL_BYTES", 8 * 1024 * 1024 * 1024),
-            entry_bytes: configured("TM_ARCHIVE_MAX_ENTRY_BYTES", 4 * 1024 * 1024 * 1024),
-            entries: configured("TM_ARCHIVE_MAX_ENTRIES", 10_000).min(usize::MAX as u64) as usize,
+            total_bytes: configured("MIRAFUWA_ARCHIVE_MAX_TOTAL_BYTES", 8 * 1024 * 1024 * 1024),
+            entry_bytes: configured("MIRAFUWA_ARCHIVE_MAX_ENTRY_BYTES", 4 * 1024 * 1024 * 1024),
+            entries: configured("MIRAFUWA_ARCHIVE_MAX_ENTRIES", 10_000).min(usize::MAX as u64) as usize,
         }
     }
 }

@@ -83,7 +83,7 @@ def friendly_error(exc: BaseException | str) -> str:
         # 整段 traceback 对用户没有意义，收成一句话 + 最后那行真正的报错。
         return (
             "显卡后端（DirectML）不支持这一步用到的算子，没法在显卡上完成转换。\n"
-            "可以在系统环境变量里设 TM_USE_DML=0 改用 CPU 后端后重启软件（会慢一些）。\n"
+            "可以在系统环境变量里设 MIRAFUWA_USE_DML=0 改用 CPU 后端后重启软件（会慢一些）。\n"
             f"原始报错：{last_error_line(text)}"
         )
     # 规格书 1.3 兜底：正文 = 最后一行真实报错，完整 traceback 留给「详情」。
@@ -412,7 +412,7 @@ def model_index_path(model: str) -> str | None:
 
     只解析库内音色（含训练输出目录）；外部 pth 和旧 weights 不借用请求级 index。
     """
-    root = Path(os.environ.get("TM_VOICE_ROOT") or Path(__file__).resolve().parents[1])
+    root = Path(os.environ.get("MIRAFUWA_VOICE_ROOT") or Path(__file__).resolve().parents[1])
     user_data = root / "User_Data"
     if not user_data.is_dir() and (root / "UserData").is_dir():
         user_data = root / "UserData"
@@ -777,8 +777,8 @@ def convert_one(
                         on_degrade("显卡内存不足", ladder_rung(1))
                     except Exception:
                         traceback.print_exc()
-                os.environ["TM_RMVPE_MAX_FRAMES"] = "512"
-                os.environ["TM_VC_X_MAX"] = "4"
+                os.environ["MIRAFUWA_RMVPE_MAX_FRAMES"] = "512"
+                os.environ["MIRAFUWA_VC_X_MAX"] = "4"
                 pipe = getattr(vc, "pipeline", None)
                 shrink = getattr(pipe, "shrink_windows", None) if pipe is not None else None
                 if callable(shrink):

@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0.."
-title Turing Mirror unit tests
+title Mirafuwa unit tests
 echo Running product unit tests (unittest discover)...
 echo.
 set "PY=python"

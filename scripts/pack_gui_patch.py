@@ -23,7 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from pack_spec import PKG_GUI_PATCH, TM_PACKAGE_JSON, tm_package_template
+from pack_spec import PKG_GUI_PATCH, MIRAFUWA_PACKAGE_JSON, mirafuwa_package_template
 from shell_version import (
     HOTFIX_SUGGEST_THRESHOLD,
     should_suggest_base_bump,
@@ -36,7 +36,7 @@ from shell_version import (
 # 检查根部（或唯一的顶层目录）有没有 index.html，然后整个替换掉安装目录
 # 下的 frontend/。所以：
 #
-#   ✅  index.html / assets/... / tm_package.json  在 zip 根
+#   ✅  index.html / assets/... / mirafuwa_package.json  在 zip 根
 #   ❌  app/frontend/index.html                    —— 根部没有 index.html，
 #                                                     壳会直接拒绝这个包
 #
@@ -139,9 +139,9 @@ def main() -> int:
         )
         return 2
 
-    meta = tm_package_template(
+    meta = mirafuwa_package_template(
         PKG_GUI_PATCH,
-        name="Turing Mirror GUI Patch",
+        name="Mirafuwa GUI Patch",
         version=version,
         min_app_version=args.min_app_version,
         notes=args.notes or f"GUI patch {version}",
@@ -151,7 +151,7 @@ def main() -> int:
     count = 0
     with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         zf.writestr(
-            TM_PACKAGE_JSON,
+            MIRAFUWA_PACKAGE_JSON,
             json.dumps(meta, ensure_ascii=False, indent=2),
         )
         # frontend/ 的内容平铺到 zip 根，不带 app/frontend 前缀。
@@ -179,7 +179,7 @@ def main() -> int:
         for block in iter(lambda: f.read(1 << 20), b""):
             h.update(block)
     digest = h.hexdigest()
-    print(f"Wrote {out} ({count} files + {TM_PACKAGE_JSON})")
+    print(f"Wrote {out} ({count} files + {MIRAFUWA_PACKAGE_JSON})")
     print(f"package_type={PKG_GUI_PATCH} version={version}")
     if meta.get("build_id"):
         print(f"build_id={meta['build_id']}")

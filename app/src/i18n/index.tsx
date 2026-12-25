@@ -21,7 +21,7 @@ import {
   type ReactNode,
 } from "react";
 import { invoke } from "../lib/invoke";
-import { I18nScope } from "trm-ui";
+import { I18nScope } from "mirafuwa-ui";
 import {
   ensurePack,
   fallbackPack,

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Morph, QueueList } from "trm-ui";
+import { Morph, QueueList } from "mirafuwa-ui";
 
 /** Catalog identity changes slide; progress updates retain the current content. */
 export function CatalogTransition({ scope, page = 1, order, dir, still = false, children }: {

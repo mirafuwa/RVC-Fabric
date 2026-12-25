@@ -29,9 +29,9 @@ from pack_spec import (
     FABRIC_VOICE_AUTHOR,
     FABRIC_VOICE_AUTHOR_URL,
     PKG_VOICE_PACK,
-    TM_PACKAGE_JSON,
+    MIRAFUWA_PACKAGE_JSON,
     normalize_yymmdd,
-    tm_package_template,
+    mirafuwa_package_template,
     voice_meta_template,
 )
 
@@ -87,7 +87,7 @@ def main() -> int:
             ext = ".jpg"
         cover_arc = f"cover{ext}"
 
-    meta = tm_package_template(
+    meta = mirafuwa_package_template(
         PKG_VOICE_PACK,
         name=name,
         version=args.version,
@@ -121,7 +121,7 @@ def main() -> int:
         cfg["series"] = series
 
     with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        zf.writestr(TM_PACKAGE_JSON, json.dumps(meta, ensure_ascii=False, indent=2))
+        zf.writestr(MIRAFUWA_PACKAGE_JSON, json.dumps(meta, ensure_ascii=False, indent=2))
         zf.writestr("config.json", json.dumps(cfg, ensure_ascii=False, indent=2))
         zf.write(pth, pth.name)
         if args.index and Path(args.index).is_file():

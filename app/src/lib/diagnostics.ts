@@ -1,5 +1,5 @@
 import { t, type TVars } from "../i18n/t";
-import type { ErrorNoteContent, ErrorNoteAction } from "trm-ui";
+import type { ErrorNoteContent, ErrorNoteAction } from "mirafuwa-ui";
 
 export type Feature = "training" | "synthesis" | "annotation" | "separation" | "voicechange" |
   "realtimevoicechange" | "recording" | "tts" | "download" | "update" | "provision" |

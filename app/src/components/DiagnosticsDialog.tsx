@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "../lib/invoke";
-import { TextArea, TextInput } from "trm-ui";
+import { TextArea, TextInput } from "mirafuwa-ui";
 import { Btn } from "./ui";
 import { Toggle } from "./controls";
 import { t } from "../i18n/t";
@@ -10,7 +10,7 @@ import {
   imageFilesFrom,
   prepareShot,
   type Shot,
-} from "trm-ui/fabric";
+} from "mirafuwa-ui/fabric";
 import { Modal } from "./Modal";
 
 /** 出包之前的文件清单。bytes 为 null 表示这份是出包时现生成的。 */

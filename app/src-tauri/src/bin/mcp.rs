@@ -12,7 +12,7 @@ fn main() {
     } else {
         "rvc-fabric"
     };
-    if let Err(error) = trm_app_protocol::mcp::run("com.turingmirror.rvcfabric", executable) {
+    if let Err(error) = mirafuwa_app_protocol::mcp::run("com.mirafuwa.rvcfabric", executable) {
         eprintln!("{error}");
         std::process::exit(1);
     }

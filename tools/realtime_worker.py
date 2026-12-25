@@ -6,7 +6,7 @@ Main app controls it via User_Data/runtime_control/*.json.
 
 Usage (from package root, Runtime python)::
 
-    set TM_REALTIME_WORKER=1
+    set MIRAFUWA_REALTIME_WORKER=1
     Runtime\\pythonw.exe tools\\realtime_worker.py
 """
 
@@ -150,8 +150,8 @@ def main() -> None:
     os.chdir(root)
     if str(root) not in sys.path:
         sys.path.insert(0, str(root))
-    os.environ["TM_REALTIME_WORKER"] = "1"
-    os.environ.setdefault("TM_VOICE_ROOT", str(root))
+    os.environ["MIRAFUWA_REALTIME_WORKER"] = "1"
+    os.environ.setdefault("MIRAFUWA_VOICE_ROOT", str(root))
     try:
         from tools.worker_protocol import prepare_headless_windows
 
@@ -174,9 +174,9 @@ def main() -> None:
         f"\n===== worker process {datetime.now().strftime('%Y-%m-%d %H:%M:%S')} =====\n"
         f"pid={os.getpid()} exe={sys.executable}\n"
         f"root={root}\n"
-        f"TM_ACCEL={os.environ.get('TM_ACCEL')} "
-        f"TM_ACCEL_RESOLVED={os.environ.get('TM_ACCEL_RESOLVED')} "
-        f"TM_USE_DML={os.environ.get('TM_USE_DML')}\n",
+        f"MIRAFUWA_ACCEL={os.environ.get('MIRAFUWA_ACCEL')} "
+        f"MIRAFUWA_ACCEL_RESOLVED={os.environ.get('MIRAFUWA_ACCEL_RESOLVED')} "
+        f"MIRAFUWA_USE_DML={os.environ.get('MIRAFUWA_USE_DML')}\n",
     )
     try:
         from tools.msg_codes import ENGINE_STARTING, status_fields

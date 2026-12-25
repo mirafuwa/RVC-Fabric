@@ -1,1 +1,1 @@
-export { useModalKeys } from "trm-ui";
+export { useModalKeys } from "mirafuwa-ui";

@@ -15,10 +15,10 @@ set PYERR=%errorlevel%
 echo.
 
 echo === 3) Rust 单元测试（app/src-tauri）===
-if defined TM_VCVARS if exist "%TM_VCVARS%" goto :vc
-if exist "F:\VS2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat" set "TM_VCVARS=F:\VS2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
+if defined MIRAFUWA_VCVARS if exist "%MIRAFUWA_VCVARS%" goto :vc
+if exist "F:\VS2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat" set "MIRAFUWA_VCVARS=F:\VS2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
 :vc
-if defined TM_VCVARS call "%TM_VCVARS%" >nul
+if defined MIRAFUWA_VCVARS call "%MIRAFUWA_VCVARS%" >nul
 REM 不强制 CARGO_TARGET_DIR（错误带空格的值会让 cargo 直接失败）
 set "CARGO_TARGET_DIR="
 pushd app\src-tauri

@@ -66,7 +66,7 @@ DEFAULT_ENDPOINTS = (
     "https://hf-mirror.com",
 )
 CANONICAL = "https://huggingface.co"
-UA = "Turing-Mirror/RVC-Fabric (https://github.com/Turing-Mirror/RVC-Fabric)"
+UA = "Mirafuwa/RVC-Fabric (https://github.com/mirafuwa/RVC-Fabric)"
 TIMEOUT = 120
 
 # 与客户端 store.rs 保持一致：小于这个体积的 .pth 视为损坏。

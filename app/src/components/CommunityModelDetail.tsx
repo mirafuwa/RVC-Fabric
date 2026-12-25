@@ -1,6 +1,6 @@
 import { useErrorNoticeEffect } from "./ErrorNote";
 import { useEffect, useState } from "react";
-import { Btn, Group, PageHead, PagePad, copyText, useMenu, useNotify, usePageActive, usePaneOn, type MenuItem } from "trm-ui";
+import { Btn, Group, PageHead, PagePad, copyText, useMenu, useNotify, usePageActive, usePaneOn, type MenuItem } from "mirafuwa-ui";
 import { CommunityReportDialog, type ReportKind } from "./CommunityReportDialog";
 import { useI18n } from "../i18n";
 import { firstPackage, publication, publicationError, validUrl, type ModelDetail, type PublishedVersion } from "../lib/communityPublication";

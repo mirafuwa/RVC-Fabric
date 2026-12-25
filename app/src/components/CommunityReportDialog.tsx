@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
-import { useI18n as useUiI18n, Field, Modal, Select, TextArea, TextInput, useLatest, useNotify } from "trm-ui";
+import { useI18n as useUiI18n, Field, Modal, Select, TextArea, TextInput, useLatest, useNotify } from "mirafuwa-ui";
 import { useI18n } from "../i18n";
 import { publication, validUrl } from "../lib/communityPublication";
 import { useCommunityError } from "./review/useReviewPage";

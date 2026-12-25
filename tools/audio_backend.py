@@ -7,7 +7,7 @@ import sys
 
 
 def load_sounddevice():
-    dll = os.environ.get("TM_PORTAUDIO_DLL", "")
+    dll = os.environ.get("MIRAFUWA_PORTAUDIO_DLL", "")
     if not dll or sys.platform != "win32":
         return importlib.import_module("sounddevice")
     if "sounddevice" in sys.modules:
@@ -30,7 +30,7 @@ def load_sounddevice():
 def filter_devices(devices, hostapis, ignored=None):
     if ignored is None:
         try:
-            ignored = json.loads(os.environ.get("TM_AUDIO_IGNORED", "[]"))
+            ignored = json.loads(os.environ.get("MIRAFUWA_AUDIO_IGNORED", "[]"))
         except ValueError:
             ignored = []
     result = [dict(d) for d in devices]

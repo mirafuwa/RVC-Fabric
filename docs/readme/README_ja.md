@@ -8,7 +8,7 @@
 
 RVC Fabric は、[RVC](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI) をベースに開発された Windows 向けのリアルタイム音声変換ソフトウェアです。<br>QQ、Discord、ゲーム内のボイスチャットで声をリアルタイムに変換し、音楽や効果音をボイスチャットに直接流すことができます。
 
-**[Windows 版をダウンロード](https://www.turingmirror.com/releases/rvc-fabric/setup.exe)**　　[公式サイト](https://www.turingmirror.com/products/rvc-fabric/)　　[リリース](https://github.com/Turing-Mirror/RVC-Fabric/releases)
+**[Windows 版をダウンロード](https://cdn.mirafuwa.com/d/rvc-fabric-setup)**　　[公式サイト](https://www.mirafuwa.com/)　　[リリース](https://github.com/mirafuwa/RVC-Fabric/releases)
 
 </div>
 

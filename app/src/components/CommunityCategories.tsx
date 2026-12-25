@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useI18n as useUiI18n, Btn, Collapse, Field, Group, SearchBox, Select, TextInput, languageName, usePaneOn } from "trm-ui";
+import { useI18n as useUiI18n, Btn, Collapse, Field, Group, SearchBox, Select, TextInput, languageName, usePaneOn } from "mirafuwa-ui";
 import { useI18n } from "../i18n";
 import { NamesEditor } from "./NamesEditor";
 import { categoryTerm, publication, type Category, type CategoryChoice, type CategorySelection } from "../lib/communityPublication";

@@ -3,7 +3,7 @@ import { diagnosticOf, errorSummary, isCancelledError } from "../lib/diagnostics
 import { ExportVoicePackages } from "../components/ExportVoicePackages";
 import { configSnapshot } from "../lib/configSnapshot";
 import { useCallback, useEffect, useMemo, useRef, useState, memo, type MouseEvent } from "react";
-import { CoverPlaceholder, SearchBox, ThumbImage, usePageActive } from "trm-ui";
+import { CoverPlaceholder, SearchBox, ThumbImage, usePageActive } from "mirafuwa-ui";
 import { SegmentControl } from "../components/SegmentControl";
 import { Pager } from "../components/Pager";
 import { DspPresetGrid, type DspPreset } from "../components/DspPresetGrid";
@@ -20,7 +20,7 @@ import {
 } from "../lib/voiceDisplay";
 import { Block, Btn, Group, HelpMark, ListItem, PageHead, PagePad } from "../components/ui";
 import { CropCoverDialog } from "../components/CropCoverDialog";
-import { copyText } from "trm-ui";
+import { copyText } from "mirafuwa-ui";
 import { invoke } from "../lib/invoke";
 import { AuthorsDialog } from "../components/AuthorsDialog";
 import { dspTips } from "../lib/dspTips";
@@ -32,7 +32,7 @@ import { getConfig, setConfig } from "../lib/config";
 import { t } from "../i18n/t";
 import { CatalogTransition } from "../components/CatalogTransition";
 import { useI18n } from "../i18n";
-import { askConfirm, askPrompt } from "trm-ui/fabric";
+import { askConfirm, askPrompt } from "mirafuwa-ui/fabric";
 import { MoreMenuPopup, type PopupAnchor } from "../components/MoreMenu";
 import {
   bindIndex,

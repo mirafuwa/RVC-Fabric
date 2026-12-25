@@ -114,7 +114,7 @@ def _ensure_rvc_env() -> None:
         os.chdir(ROOT)
     except OSError:
         pass
-    os.environ["TM_VOICE_ROOT"] = str(ROOT)
+    os.environ["MIRAFUWA_VOICE_ROOT"] = str(ROOT)
     try:
         from dotenv import load_dotenv
 

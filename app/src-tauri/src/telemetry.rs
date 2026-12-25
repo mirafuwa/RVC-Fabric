@@ -21,7 +21,7 @@ use crate::config;
 
 /// Hard-coded on purpose. A feed-supplied endpoint would mean handing the
 /// telemetry destination to whoever can edit the catalog.
-const ENDPOINT: &str = "https://cdn.turingmirror.com/p";
+const ENDPOINT: &str = "https://cdn.mirafuwa.com/p";
 
 /// Days kept when the endpoint is unreachable. Beyond this the oldest are
 /// dropped — an install offline for two weeks is not worth unbounded state.

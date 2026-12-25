@@ -1,8 +1,10 @@
-"""Publish signed RVC installers to Cloudflare R2 and ModelScope, and push catalog metadata to CNB.
+"""Publish signed RVC installers and release manifests to Cloudflare R2 and ModelScope.
 
 Run after the GitHub release is public. Both public installer names are verified
-by SHA-256 and size before older versioned installers are deleted. Without
---publish, only prepare the catalog in a temporary clone.
+by SHA-256 and size before older versioned installers are deleted. Release
+manifests (`index.json`, `changelog.json`, `updater.json`, `app.json`) are
+uploaded directly to Cloudflare R2 under `releases/rvc-fabric/`; CNB is frozen
+for pre-2.0.0 legacy clients and is never written to.
 """
 import argparse
 import json
@@ -18,9 +20,7 @@ import yaml
 from release_storage import ModelScopeMirror, R2Publisher, installer_url
 
 
-PRODUCT = "Turing-Mirror/RVC-Fabric"
-CNB = "Turing-Mirror/RVC-Fabric-Releases"
-ORIGIN = f"https://cnb.cool/{CNB}"
+PRODUCT = "mirafuwa/RVC-Fabric"
 FIXED_NAME = "RVC_Fabric_Setup.exe"
 MODELSCOPE_REPO, MODELSCOPE_FOLDER = "Kara251/kara-rvc-model", "fabric/setup"
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,18 +43,22 @@ def read_json(path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
+def default_catalog_dir():
+    for name in ("RVC-Fabric-Releases", "RVC-Fabric-Release"):
+        candidate = ROOT.parent / name
+        if candidate.is_dir():
+            return candidate
+    return ROOT.parent / "RVC-Fabric-Releases"
 
-def command_env(args):
-    """Git uses CNB CLI credentials independently from artifact publishing."""
-    env = {**os.environ, "GIT_LFS_SKIP_SMUDGE": "1", "PYTHONUTF8": "1"}
-    if str(args[0]) == "git":
-        env.pop("CNB_TOKEN", None)
-    return env
+
+def command_env():
+    return {**os.environ, "GIT_LFS_SKIP_SMUDGE": "1", "PYTHONUTF8": "1"}
+
 
 def run(*args, cwd=None, capture=False):
     result = subprocess.run(args, cwd=cwd, check=True, text=True, encoding="utf-8",
                             stdout=subprocess.PIPE if capture else None,
-                            env=command_env(args))
+                            env=command_env())
     return result.stdout.strip() if capture else None
 
 
@@ -93,10 +97,10 @@ def prepare_catalog(repo, scratch, signed, manifest, published_at):
         old_platform = read_json(repo / "updater.json")["platforms"]["windows-x86_64"]
         if (current["sha256"] != signed["sha256"] or current["size_bytes"] != signed["size_bytes"]
                 or old_platform["signature"] != signed["signature"]):
-            raise ValueError("The existing CNB release differs from the signed Setup.")
+            raise ValueError("The existing release catalog differs from the signed Setup.")
     if not (version_key(current["version"]) <= version_key(VERSION)
             and app["version"] == current["version"] == setup["version"]):
-        raise ValueError("The CNB catalog has changed. Check its release before continuing.")
+        raise ValueError("The release catalog has changed. Check its release before continuing.")
     date = published_at[:10].replace("-", "")[2:]
     lines = [re.sub(r"^[-*]\s+", "", line.strip()) for line in manifest["notes"].splitlines() if line.strip()]
     body = "\n".join(lines)
@@ -124,25 +128,28 @@ def prepare_catalog(repo, scratch, signed, manifest, published_at):
         changes.write_text(text, encoding="utf-8")
     run(sys.executable, ROOT / "scripts/build_catalog.py", "--cnb", repo,
         "--bundled", scratch / "bundled.json", "build")
+    index = read_json(repo / "index.json")
     for path in [repo / "index.json", repo / "catalog/online_catalog.snippet.json"]:
         gui = read_json(path)["app"]["gui"]
         if (gui["version"], gui["url"], gui["sha256"], gui["size_bytes"]) != (VERSION, URL, signed["sha256"], signed["size_bytes"]):
-            raise ValueError("Legacy catalog mismatch: " + path.name)
+            raise ValueError("Catalog mismatch: " + path.name)
+    (repo / "app.json").write_text(json.dumps({"app": index["app"]}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     manifest["platforms"]["windows-x86_64"]["url"] = URL
     (repo / "updater.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return ["catalog-src/app.yaml", "catalog-src/setup.yaml", "catalog-src/changelog.yaml",
-            relative + ".sha256", "setup/" + FIXED_NAME + ".sha256", "index.json", "catalog/online_catalog.snippet.json", "changelog.json", "updater.json"]
+            relative + ".sha256", "setup/" + FIXED_NAME + ".sha256", "index.json",
+            "catalog/online_catalog.snippet.json", "changelog.json", "updater.json", "app.json"]
 
 
 def mirror_setup(directory, signed):
-    R2Publisher("rvc-fabric", "RVC-Fabric-Setup-", FIXED_NAME).publish(
-        directory / NAME, VERSION, signed["sha256"], signed["size_bytes"])
+    publisher = R2Publisher("rvc-fabric", "RVC-Fabric-Setup-", FIXED_NAME)
+    publisher.publish(directory / NAME, VERSION, signed["sha256"], signed["size_bytes"])
     return ModelScopeMirror(MODELSCOPE_REPO, MODELSCOPE_FOLDER).publish(
         directory / NAME, VERSION, signed["sha256"], signed["size_bytes"])
 
 
 def list_installer_urls(repo, backup):
-    """Clients after 1.8.2 try `urls` in order when the first download fails."""
+    """Clients try `urls` in order when the first download fails."""
     path = repo / "updater.json"
     manifest = read_json(path)
     platform = manifest["platforms"]["windows-x86_64"]
@@ -150,28 +157,30 @@ def list_installer_urls(repo, backup):
     path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def publish_manifests(repo):
+    publisher = R2Publisher("rvc-fabric", "RVC-Fabric-Setup-", FIXED_NAME)
+    for name in ("index.json", "changelog.json", "updater.json", "app.json"):
+        publisher.publish_release_file(name, repo / name)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--publish", action="store_true", help="Publish installers to R2 and push catalog metadata to CNB")
+    parser.add_argument("--publish", action="store_true", help="Publish installers and manifests to Cloudflare R2 and ModelScope")
     parser.add_argument("--version", default=VERSION, help="Release version (default: app/package.json)")
+    parser.add_argument("--catalog-dir", type=Path, default=default_catalog_dir(), help="Local catalog repository directory")
     args = parser.parse_args()
     use_version(args.version)
     with tempfile.TemporaryDirectory(prefix="rvc-update-") as temp:
         scratch = Path(temp)
         signed, manifest, published_at = verify_release(scratch)
-        repo = scratch / "catalog"
-        git = ("git", "-c", "credential.helper=", "-c", "credential.helper=!cnb git-credential")
-        run(*git, "clone", "--depth", "1", "--branch", "main", ORIGIN, repo)
-        files = prepare_catalog(repo, scratch, signed, manifest, published_at)
+        repo = args.catalog_dir.resolve()
+        prepare_catalog(repo, scratch, signed, manifest, published_at)
         if not args.publish:
-            print("Checked the signed release and prepared the CNB catalog locally.")
+            print("Checked the signed release and prepared the catalog locally.")
             return
         list_installer_urls(repo, mirror_setup(scratch, signed))
-        run(*git, "add", "--", *files, cwd=repo)
-        if run(*git, "diff", "--cached", "--name-only", cwd=repo, capture=True):
-            run(*git, "commit", "-m", f"Release RVC Fabric {VERSION}", cwd=repo)
-            run(*git, "push", "origin", "HEAD:main", cwd=repo)
-        print(f"Cloudflare and ModelScope provide RVC Fabric {VERSION}; catalog metadata is published on CNB.")
+        publish_manifests(repo)
+        print(f"Cloudflare R2 and ModelScope provide RVC Fabric {VERSION} installers and manifests.")
 
 
 if __name__ == "__main__":

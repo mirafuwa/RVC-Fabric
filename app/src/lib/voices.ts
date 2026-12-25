@@ -2,7 +2,7 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { invoke, invokeFor } from "./invoke";
 import type { Feature } from "./diagnostics";
 import { t } from "../i18n/t";
-import { forgetThumb } from "trm-ui";
+import { forgetThumb } from "mirafuwa-ui";
 
 function isTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;

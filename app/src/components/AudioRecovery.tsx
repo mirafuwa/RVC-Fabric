@@ -2,7 +2,7 @@ import { useState } from "react";
 import { invoke } from "../lib/invoke";
 import { Btn } from "./ui";
 import { Field } from "./controls";
-import { Switch } from "trm-ui";
+import { Switch } from "mirafuwa-ui";
 import { ErrorDialog, useErrorNotice } from "./ErrorNote";
 import { useI18n } from "../i18n";
 import { setConfig, type Config } from "../lib/config";

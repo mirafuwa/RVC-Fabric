@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { Modal, Tag, useLatest, useNotify } from "trm-ui";
+import { Modal, Tag, useLatest, useNotify } from "mirafuwa-ui";
 import { Btn } from "./ui";
 import { Nudge } from "./Nudge";
 import { useI18n } from "../i18n";

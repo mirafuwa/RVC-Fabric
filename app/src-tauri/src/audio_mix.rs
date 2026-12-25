@@ -5,7 +5,7 @@ use std::{
     process::{Command, Stdio},
     time::Duration,
 };
-use trm_app_protocol::{jobs::JobContext, ApiError, ApiResult};
+use mirafuwa_app_protocol::{jobs::JobContext, ApiError, ApiResult};
 fn hidden(exe: &Path) -> Command {
     let mut command = Command::new(exe);
     #[cfg(windows)]

@@ -1,5 +1,5 @@
 import { diagnosticOf, errorSummary } from "../lib/diagnostics";
-import { DockableModal, TransferProgress } from "trm-ui";
+import { DockableModal, TransferProgress } from "mirafuwa-ui";
 import { invoke, invokeFor } from "../lib/invoke";
 import { listen } from "../lib/listen";
 import { useCallback, useEffect, useRef, useState } from "react";

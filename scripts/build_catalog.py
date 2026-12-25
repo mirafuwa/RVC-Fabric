@@ -56,16 +56,16 @@ except ImportError:  # pragma: no cover
     )
     raise SystemExit(2)
 
-# 第三方音色的封面仍在 CNB 的 covers 附件里。见 cnb_cover_url()。
+# 第三方音色的封面仍保留在已冻结的旧 CNB 公开仓 covers 附件中（见更名计划第二节/第九节）。
 CNB_REPO_URL = "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases"
 COVER_TAG = "covers"
 # 官方音色的封面取社区里对应条目的封面。
-COMMUNITY_API = "https://api.turingmirror.com/v1/community"
-COMMUNITY_PRODUCT = "com.turingmirror.rvcfabric"
+COMMUNITY_API = "https://api.mirafuwa.com/v1/community"
+COMMUNITY_PRODUCT = "com.mirafuwa.rvcfabric"
 # 一份清单最多认这么多个下载源；跟客户端 `mirrors.rs::MAX_ENDPOINTS` 对齐。
 MAX_MIRRORS = 8
 
-MANIFEST_URLS = ["https://www.turingmirror.com/releases/rvc-fabric/index.json"]
+MANIFEST_URLS = ["https://cdn.mirafuwa.com/releases/rvc-fabric/index.json"]
 
 VALID_VARIANTS = ("nvidia", "amd", "nvidia50")
 VALID_CHANNELS = ("release", "lfs")
@@ -360,7 +360,7 @@ def community_covers(rep: "Report") -> dict:
             query["cursor"] = cursor
         req = urllib.request.Request(
             f"{COMMUNITY_API}/assets?{urllib.parse.urlencode(query)}",
-            headers={"User-Agent": "Turing-Mirror/RVC-Fabric build_catalog"},
+            headers={"User-Agent": "Mirafuwa/RVC-Fabric build_catalog"},
         )
         try:
             with urllib.request.urlopen(req, timeout=30) as r:
@@ -1295,7 +1295,7 @@ def _validate_shell_versions(app: dict, rep: Report) -> None:
             rep.error(
                 f"{who}={v!r}: 稳定通道必须是 X.Y.Z；"
                 "热修请发 +0.0.1 的新小版本，不要用 -hotfixN；"
-                "build 序号写 tm_package.build_id，不要写进 version 字符串"
+                "build 序号写 mirafuwa_package.build_id，不要写进 version 字符串"
             )
     if ver and gver and ver != gver:
         rep.warn(
@@ -2124,7 +2124,7 @@ def probe_urls(outputs: dict, rep: Report, *, include_external: bool = False) ->
             u,
             headers={
                 "Range": "bytes=0-7",
-                "User-Agent": "Turing-Mirror/RVC-Fabric build_catalog",
+                "User-Agent": "Mirafuwa/RVC-Fabric build_catalog",
             },
         )
         try:

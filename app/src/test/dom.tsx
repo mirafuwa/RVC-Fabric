@@ -4,7 +4,7 @@
  */
 import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { NoticeProvider, Notices } from "trm-ui";
+import { NoticeProvider, Notices } from "mirafuwa-ui";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;

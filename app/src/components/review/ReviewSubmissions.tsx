@@ -2,7 +2,7 @@ import { useState } from "react";
 import {
   useI18n as useUiI18n, Empty, Field, Filters, Group, Modal, QueueList, Roll, Tag, TextArea, Workbench, WorkbenchDetail, WorkbenchItem,
   copyText, useNotify,
-} from "trm-ui";
+} from "mirafuwa-ui";
 import { useI18n } from "../../i18n";
 import { validUrl } from "../../lib/communityPublication";
 import { admin, hashDownload, needsHash, type ReviewResult, type ReviewSubmission } from "../../lib/communityReview";
@@ -34,21 +34,21 @@ export function ReviewSubmissions({ family }: { family: string }) {
     <Workbench selected={current ? current.id : null} order={items.map((item) => item.id)} onBack={() => setSelected(null)}
       empty={<Empty icon="check" title={t("review.choose")} />}
       listHead={<>
-        <div className="trm-workbench-heading">
+        <div className="mirafuwa-workbench-heading">
           <h3><Roll value={t(`review.state.${state}`)} /></h3>
           <span className="flex items-center gap-1">
             {shown?.filter === "pending" && items.length > 0 && <Btn text onClick={() => { setBatch((n) => n + 1); setBatchOpen(true); }}>{t("review.batch")}</Btn>}
             <Btn text onClick={list.refresh}>{t("s.38108eaa1d")}</Btn>
           </span>
         </div>
-        <div className="trm-workbench-filters">
+        <div className="mirafuwa-workbench-filters">
           <Filters value={state} onChange={(next) => { setState(next); setSelected(null); }}
             options={STATES.map((id) => ({ id, label: t(`review.state.${id}`) }))} />
         </div>
       </>}
       pager={(shown?.data.totalPages ?? 1) > 1 ? <Pager className="" page={shown?.page ?? 1} pages={shown?.data.totalPages ?? 1}
         onChange={(next) => { setSelected(null); list.setPage(next); }} /> : undefined}
-      list={<QueueList scope={shown?.filter ?? state} page={shown?.page ?? 1} order={STATES} className="trm-workbench-rows" items={items} keyOf={(item) => item.id}
+      list={<QueueList scope={shown?.filter ?? state} page={shown?.page ?? 1} order={STATES} className="mirafuwa-workbench-rows" items={items} keyOf={(item) => item.id}
         render={(item) => <WorkbenchItem title={title(item)} meta={item.version.label}
           preview={item.asset.originalAuthor} tag={item.operation ? <Tag>{t(`review.operation.${item.operation}`)}</Tag> : undefined}
           selected={selected === item.id} onClick={() => setSelected(item.id)} />}
@@ -194,7 +194,7 @@ function BatchReview({ open, items, title, onChanged, onClose, onDone }: {
       <h2 className="m-0 text-xl font-semibold">{t("review.batch")}</h2>
       <div className="max-h-[40vh] space-y-1 overflow-y-auto">
         {items.map((item) => <label key={item.id} className="flex items-center gap-2 text-[13px]">
-          <input type="checkbox" className="trm-check" checked={visible.includes(item.id)} disabled={busy}
+          <input type="checkbox" className="mirafuwa-check" checked={visible.includes(item.id)} disabled={busy}
             onChange={(event) => setChosen((value) => event.target.checked ? [...value, item.id] : value.filter((id) => id !== item.id))} />
           <span className="min-w-0 flex-1 truncate">{title(item)}</span>
           {failed.includes(item.id) && <Tag tone="danger">{t("review.failed")}</Tag>}

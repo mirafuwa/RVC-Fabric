@@ -1,7 +1,7 @@
 import { useErrorNoticeEffect } from "../components/ErrorNote";
 import { diagnosticOf, errorSummary, errorWithTitle } from "../lib/diagnostics";
 import { useEffect, useRef, useState } from "react";
-import { usePageLeave } from "trm-ui";
+import { usePageLeave } from "mirafuwa-ui";
 import { invoke, invokeFor } from "../lib/invoke";
 import { Block, Btn, Group, ListItem, PageHead, PagePad } from "../components/ui";
 import { openOverlay, openTool } from "../components/ToolWindow";

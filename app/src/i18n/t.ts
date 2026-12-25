@@ -7,7 +7,7 @@
 import { fallbackPack, interpolate, lookup, packOf } from "./dict";
 import { DEFAULT_LOCALE, type LocaleCode } from "./types";
 
-import { setTLocale as setSharedLocale } from "trm-ui";
+import { setTLocale as setSharedLocale } from "mirafuwa-ui";
 
 let _locale: LocaleCode = DEFAULT_LOCALE;
 

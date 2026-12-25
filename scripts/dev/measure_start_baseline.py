@@ -118,9 +118,9 @@ def _env() -> dict:
         env["PATH"] = rt + ";" + str(ROOT)
     env.update(
         {
-            "TM_VOICE_ROOT": str(ROOT),
-            "TM_REALTIME_WORKER": "1",
-            "TM_WORKER_KIND": "rvc",
+            "MIRAFUWA_VOICE_ROOT": str(ROOT),
+            "MIRAFUWA_REALTIME_WORKER": "1",
+            "MIRAFUWA_WORKER_KIND": "rvc",
             "PYTHONUNBUFFERED": "1",
             "PYTHONNOUSERSITE": "1",
             "PYTHONIOENCODING": "utf-8",
@@ -133,7 +133,7 @@ def _env() -> dict:
             "TEMP": str(ROOT / "TEMP"),
             "TMP": str(ROOT / "TEMP"),
             "TMPDIR": str(ROOT / "TEMP"),
-            "TM_ACCEL": os.environ.get("TM_ACCEL", "auto"),
+            "MIRAFUWA_ACCEL": os.environ.get("MIRAFUWA_ACCEL", "auto"),
         }
     )
     (ROOT / "TEMP").mkdir(exist_ok=True)

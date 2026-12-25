@@ -59,7 +59,7 @@ def index_dtype(device):
 def wants_dml(config) -> bool:
     """这份配置跑不跑 DirectML。
 
-    先看 ``config.dml``（``configs/config.py`` 按 ``--dml`` / ``TM_ACCEL`` 定的），
+    先看 ``config.dml``（``configs/config.py`` 按 ``--dml`` / ``MIRAFUWA_ACCEL`` 定的），
     再看设备字符串兜底：DirectML 初始化失败时 config 会把设备退回 cpu，那种情况
     下 ``dml`` 仍是 True，但补丁打了也无害；反过来有些调用方只传得出设备。
     """

@@ -63,7 +63,7 @@ it("lists every download off the community page, cancels each one separately, an
       );
     });
   };
-  const orb = () => document.body.querySelector("button.trm-orb") as HTMLButtonElement | null;
+  const orb = () => document.body.querySelector("button.mirafuwa-orb") as HTMLButtonElement | null;
 
   try {
     storeState.running = ["voice-1"];

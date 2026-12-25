@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "../lib/invoke";
 import { Field } from "./controls";
-import { Switch } from "trm-ui";
+import { Switch } from "mirafuwa-ui";
 import { t } from "../i18n/t";
-import { askConfirm } from "trm-ui/fabric";
+import { askConfirm } from "mirafuwa-ui/fabric";
 import { openDownloadModels } from "../lib/downloadModels";
 import { useExtraJobs } from "../lib/extraJobs";
 

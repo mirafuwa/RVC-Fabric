@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CNB = ROOT / "CNB-GIT-RELEASE"
 TP_DIR = CNB / "catalog-src" / "thirdparty"
 ENDPOINT = "https://hf-mirror.com"
-UA = "Turing-Mirror/RVC-Fabric"
+UA = "Mirafuwa/RVC-Fabric"
 
 # 勿与官方 MyGO 五色撞车
 MYGO_SKIP = {"anon", "tomori", "soyo", "taki", "rana"}

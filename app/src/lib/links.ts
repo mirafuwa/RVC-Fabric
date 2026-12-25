@@ -29,8 +29,8 @@ export function repoLinks(): LinkEntry[] {
     {
       title: t("s.8d93847089"),
       short: "GitHub",
-      desc: "Turing-Mirror/RVC-Fabric",
-      url: "https://github.com/Turing-Mirror/RVC-Fabric",
+      desc: "mirafuwa/RVC-Fabric",
+      url: "https://github.com/mirafuwa/RVC-Fabric",
     },
   ];
 }
@@ -87,8 +87,8 @@ export function allLinks(): LinkEntry[] {
     {
       title: website,
       short: website,
-      desc: "www.turingmirror.com",
-      url: "https://www.turingmirror.com/",
+      desc: "www.mirafuwa.com",
+      url: "https://www.mirafuwa.com/",
     },
     ...socialLinks(),
     {

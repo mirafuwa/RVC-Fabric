@@ -6,7 +6,7 @@
 ;
 ; Tauri 的 NSIS 模板本来就做的事，这里不要重复做：
 ;   - 目录选择页（正常安装显示，OTA 静默安装自动跳过）
-;   - 把安装目录写进 HKCU\Software\Turing-Mirror\RVC Fabric，下次升级读回来
+;   - 把安装目录写进 HKCU\Software\Mirafuwa\RVC Fabric，下次升级读回来（兼容回退旧键 Turing-Mirror / turingmirror）
 ;   - 默认装到 %LOCALAPPDATA%\RVC Fabric，不要管理员权限
 ;   - 卸载时只删自己装的文件，RMDir 不带 /r —— Runtime\ 和 User_Data\ 不会被删
 ;
@@ -101,6 +101,11 @@ Var MoveReport
   StrCmp $UpdateMode 1 skip_move
   StrCmp $PassiveMode 1 skip_move
   ReadRegStr $MoveOld SHCTX "${MANUPRODUCTKEY}" ""
+  StrCmp $MoveOld "" 0 move_old_found
+    ReadRegStr $MoveOld SHCTX "${LEGACY_MANUPRODUCTKEY_TM}" ""
+  StrCmp $MoveOld "" 0 move_old_found
+    ReadRegStr $MoveOld SHCTX "${LEGACY_MANUPRODUCTKEY_LOWER}" ""
+  move_old_found:
   StrCmp $MoveOld "" skip_move
   StrCmp $MoveOld $INSTDIR skip_move
   IfFileExists "$MoveOld\User_Data\*.*" 0 skip_move

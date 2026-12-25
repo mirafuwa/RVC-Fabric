@@ -18,6 +18,7 @@ mod audio_session;
 mod audio_voice;
 mod audio_waveform;
 mod autostart;
+mod brand_migration;
 mod browser_keys;
 pub mod catalog;
 mod ckpt;
@@ -3893,7 +3894,7 @@ pub fn run() {
     while let Some(arg) = args.next() {
         if arg == "--product-root" {
             if let Some(path) = args.next() {
-                std::env::set_var("TM_VOICE_ROOT", path);
+                std::env::set_var("MIRAFUWA_VOICE_ROOT", path);
             }
         }
     }
@@ -3905,10 +3906,10 @@ pub fn run() {
         return;
     }
     if std::env::args().any(|arg| arg == "--register-api") {
-        let record = trm_app_protocol::discovery::Installation::new(
+        let record = mirafuwa_app_protocol::discovery::Installation::new(
             local_api::manifest(),
             std::env::current_exe().expect("executable"),
-            std::env::var("TM_VOICE_ROOT")
+            std::env::var("MIRAFUWA_VOICE_ROOT")
                 .map(std::path::PathBuf::from)
                 .unwrap_or_else(|_| paths::product_root()),
             ui_assets::external_dir(),
@@ -3917,18 +3918,28 @@ pub fn run() {
         return;
     }
     let mut context = tauri::generate_context!();
-    let identity = trm_app_protocol::discovery::Installation::new(
-        local_api::manifest(),
-        std::env::current_exe().expect("executable"),
-        paths::product_root(),
-        None,
-    );
-    context.config_mut().identifier =
-        format!("{}.{}", context.config().identifier, identity.install_id);
+    let exe = std::env::current_exe().expect("executable");
+    let manifest = local_api::manifest();
     let root = paths::product_root();
     // Before anything else: a release build has no console, so without this the
     // rest of these lines would go nowhere.
     logging::init(&root);
+    // Migrate legacy WebView2 profile directory and wipe invalidated pre-2.0.0
+    // keyring tokens BEFORE WebView2 initializes.
+    let webview_migration = brand_migration::migrate_webview_data_dir(&manifest.channel, &exe);
+    match &webview_migration {
+        brand_migration::MigrationOutcome::NoLegacyDir => {}
+        other => logging::shell_log!("webview data dir migration: {other:?}"),
+    }
+    community_account::cleanup_legacy_credentials();
+    let identity = mirafuwa_app_protocol::discovery::Installation::new(
+        manifest,
+        exe,
+        root.clone(),
+        None,
+    );
+    context.config_mut().identifier =
+        format!("{}.{}", context.config().identifier, identity.install_id);
     i18n::init_from_config(&root);
     // pid 在横幅里，是因为 shell.log 是跨启动追加的：报告「进程还在但看不见
     // 窗口」时，得先能确认手上这段日志和任务管理器里那个进程是同一次运行。
@@ -4234,7 +4245,7 @@ pub fn run() {
             // 退出时再清一遍，把本会话分离/下载留下的中间文件收掉。
             if let tauri::RunEvent::Exit = event {
                 mobile::shutdown();
-                if let Some(api) = app.try_state::<std::sync::Arc<trm_app_protocol::Service>>() {
+                if let Some(api) = app.try_state::<std::sync::Arc<mirafuwa_app_protocol::Service>>() {
                     api.remove_running_record();
                 }
                 audio_preview::audio_preview_stop();

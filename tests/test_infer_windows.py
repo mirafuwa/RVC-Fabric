@@ -32,7 +32,7 @@ class ClampWindowsForDmlTests(unittest.TestCase):
         self.assertLessEqual(DML_WINDOWS[3], 12)
 
     def test_user_forced_x_max_wins(self):
-        # TM_VC_X_MAX 是明确的意思表示，不覆盖；真炸了还有 CPU 兜底。
+        # MIRAFUWA_VC_X_MAX 是明确的意思表示，不覆盖；真炸了还有 CPU 兜底。
         got = clamp_windows_for_dml(1, 6, 38, 41, True, forced_x_max=30)
         self.assertEqual(got, ((1, 6, 38, 41), False))
 

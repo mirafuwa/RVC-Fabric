@@ -91,15 +91,15 @@ class InferWindowProfileTests(unittest.TestCase):
     """
 
     def setUp(self):
-        self._old = os.environ.pop("TM_VC_X_MAX", None)
+        self._old = os.environ.pop("MIRAFUWA_VC_X_MAX", None)
         from configs.infer_windows import infer_window_profile
 
         self.fn = infer_window_profile
 
     def tearDown(self):
-        os.environ.pop("TM_VC_X_MAX", None)
+        os.environ.pop("MIRAFUWA_VC_X_MAX", None)
         if self._old is not None:
-            os.environ["TM_VC_X_MAX"] = self._old
+            os.environ["MIRAFUWA_VC_X_MAX"] = self._old
 
     def test_3gb_fp32_stays_under_ten_seconds(self):
         _pad, _query, center, mx = self.fn(3, False)
@@ -127,7 +127,7 @@ class InferWindowProfileTests(unittest.TestCase):
         self.assertEqual(self.fn(None, False)[2:], (38, 41))
 
     def test_env_override_wins(self):
-        os.environ["TM_VC_X_MAX"] = "4"
+        os.environ["MIRAFUWA_VC_X_MAX"] = "4"
         _pad, _query, center, mx = self.fn(8, True)
         self.assertEqual(mx, 4)
         self.assertEqual(center, 3)

@@ -5,8 +5,8 @@ import { invoke } from "../lib/invoke";
 import { Btn, Warn } from "./ui";
 import { SegmentControl } from "./SegmentControl";
 import { CatalogTransition } from "./CatalogTransition";
-import { ResourceDownloadRow, Roll } from "trm-ui";
-import { askConfirm } from "trm-ui/fabric";
+import { ResourceDownloadRow, Roll } from "mirafuwa-ui";
+import { askConfirm } from "mirafuwa-ui/fabric";
 import { t } from "../i18n/t";
 import {
   localizedTextValue,

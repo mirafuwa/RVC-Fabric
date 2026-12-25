@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ConfirmDialog, Field, Group, SegmentControl, Tag, TextArea, TextInput, useNotify } from "trm-ui";
+import { ConfirmDialog, Field, Group, SegmentControl, Tag, TextArea, TextInput, useNotify } from "mirafuwa-ui";
 import { useI18n } from "../../i18n";
 import { admin, type Badge, type SourceCheck } from "../../lib/communityReview";
 import { Btn } from "../ui";

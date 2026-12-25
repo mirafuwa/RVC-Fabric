@@ -2,7 +2,7 @@
 use super::*;
 use serde::{Deserialize, Serialize};
 use std::{collections::VecDeque, time::Duration};
-use trm_app_protocol::lan::lease::{ControlCaller, Holder, LeaseConfig, LeaseManager};
+use mirafuwa_app_protocol::lan::lease::{ControlCaller, Holder, LeaseConfig, LeaseManager};
 
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(default, rename_all = "camelCase")]

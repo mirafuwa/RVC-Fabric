@@ -3,7 +3,7 @@ import { announcementText, compareVersions, paragraphs, sortAnnouncements, type 
 
 const base: Announcement = {
   id: "a",
-  productId: "com.turingmirror.rvcfabric",
+  productId: "com.mirafuwa.rvcfabric",
   level: "notice",
   minVersion: null,
   maxVersion: null,

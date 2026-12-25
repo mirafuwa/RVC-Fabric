@@ -98,7 +98,7 @@ scripts\dev\tauri-dev.bat
 | `User_Data\app_config.json` | 界面设置真相 |
 | 终端 tauri dev 输出 | Rust 命令错误 |
 
-开发时产品根 = 仓库根（`TM_VOICE_ROOT` 由 `tauri-dev.bat` 设置）。
+开发时产品根 = 仓库根（`MIRAFUWA_VOICE_ROOT` 由 `tauri-dev.bat` 设置）。
 
 ---
 

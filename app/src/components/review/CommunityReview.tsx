@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { PageHead, PagePad, Tabs, usePageActive, usePaneOn } from "trm-ui";
+import { PageHead, PagePad, Tabs, usePageActive, usePaneOn } from "mirafuwa-ui";
 import { CatalogTransition } from "../CatalogTransition";
 import { useI18n } from "../../i18n";
 import type { Permissions } from "../../lib/communityPublication";

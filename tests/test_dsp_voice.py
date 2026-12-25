@@ -1073,10 +1073,10 @@ class NativeDialogHintTests(unittest.TestCase):
         return (ROOT / rel).read_text(encoding="utf-8")
 
     def test_hint_is_cleared_in_a_finally(self):
-        # pickPath 已迁入共享组件库 trm-ui/fabric；本地验证横幅接入与共享库实现。
+        # pickPath 已迁入共享组件库 mirafuwa-ui/fabric；本地验证横幅接入与共享库实现。
         host = self._read("app/src/components/NativeDialogHint.tsx")
-        self.assertIn("trm-ui/fabric", host)
-        pkg_files = list((ROOT / "app" / "node_modules" / "trm-ui").rglob("nativeDialog*"))
+        self.assertIn("mirafuwa-ui/fabric", host)
+        pkg_files = list((ROOT / "app" / "node_modules" / "mirafuwa-ui").rglob("nativeDialog*"))
         if pkg_files:
             src = pkg_files[0].read_text(encoding="utf-8")
             self.assertIn("finally", src, "横幅必须在 finally 里熄灭")

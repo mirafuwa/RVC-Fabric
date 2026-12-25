@@ -16,7 +16,7 @@ use std::sync::{
 };
 use tauri_plugin_opener::OpenerExt;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use trm_app_protocol::{ApiError, ApiResult};
+use mirafuwa_app_protocol::{ApiError, ApiResult};
 static BUSY: AtomicBool = AtomicBool::new(false);
 static CANCEL: AtomicBool = AtomicBool::new(false);
 struct Session {
@@ -46,30 +46,83 @@ struct Saved {
     issuer: String,
     refresh: String,
     profile: Value,
-    /// The client the refresh token was issued to. Sign-ins saved before
-    /// products had their own client have none and belong to the shared one.
+    /// The client the refresh token was issued to.
     #[serde(default)]
     client_id: String,
 }
 impl Saved {
     fn client(&self) -> &str {
         if self.client_id.is_empty() {
-            LEGACY_CLIENT_ID
+            PRODUCT_CLIENT_ID
         } else {
             &self.client_id
         }
     }
 }
-const ACCOUNT_URL: &str = "https://account.turingmirror.com";
-const PRODUCT_CLIENT_ID: &str = "tm-rvc-fabric";
-const LEGACY_CLIENT_ID: &str = "tm-desktop-v1";
-const KEYRING_SERVICE: &str = "TuringMirror.RVCFabric.Account";
+const ACCOUNT_URL: &str = "https://id.mirafuwa.com";
+const PRODUCT_CLIENT_ID: &str = "mirafuwa-rvc-fabric";
+const KEYRING_SERVICE: &str = "Mirafuwa.RVCFabric.Account";
+
+/// Legacy pre-2.0.0 keyring service and client entries to purge on first startup
+/// so invalidated Turing Mirror tokens do not linger in the OS credential store.
+const LEGACY_KEYRING_SERVICE: &str = "TuringMirror.RVCFabric.Account";
+const LEGACY_ACCOUNT_ISSUER: &str = "https://account.turingmirror.com/api/auth";
+const LEGACY_CLIENT_IDS: &[&str] = &["tm-rvc-fabric", "tm-desktop-v1"];
+
+fn legacy_keyring_entries() -> Vec<(&'static str, String)> {
+    LEGACY_CLIENT_IDS
+        .iter()
+        .map(|client| {
+            (
+                LEGACY_KEYRING_SERVICE,
+                format!("{LEGACY_ACCOUNT_ISSUER}|{client}"),
+            )
+        })
+        .collect()
+}
+
+fn cleanup_legacy_credentials_with<F>(mut delete_entry: F) -> usize
+where
+    F: FnMut(&str, &str) -> Result<bool, String>,
+{
+    let mut removed = 0usize;
+    for (service, account) in legacy_keyring_entries() {
+        match delete_entry(service, &account) {
+            Ok(true) => removed += 1,
+            Ok(false) => {}
+            Err(reason) => {
+                crate::logging::shell_log!(
+                    "Legacy credential cleanup skipped for {service}: {reason}"
+                );
+            }
+        }
+    }
+    removed
+}
+
+/// Removes exact legacy Turing Mirror keyring entries once per process startup.
+pub(crate) fn cleanup_legacy_credentials() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let removed = cleanup_legacy_credentials_with(|service, account| {
+            let entry = keyring::Entry::new(service, account).map_err(|e| e.to_string())?;
+            match entry.delete_credential() {
+                Ok(()) => Ok(true),
+                Err(keyring::Error::NoEntry) => Ok(false),
+                Err(err) => Err(err.to_string()),
+            }
+        });
+        if removed > 0 {
+            crate::logging::shell_log!("Cleared {removed} legacy account credential(s)");
+        }
+    });
+}
 
 pub(crate) fn account_base() -> ApiResult<reqwest::Url> {
-    let url = crate::community_catalog::configured_base("TRM_ACCOUNT_URL", ACCOUNT_URL)
+    let url = crate::community_catalog::configured_base("MIRAFUWA_ACCOUNT_URL", ACCOUNT_URL)
         .map_err(ApiError::invalid)?;
     if url.path() != "/" {
-        return Err(ApiError::invalid("The TRM Account address is invalid."));
+        return Err(ApiError::invalid("The Mirafuwa ID address is invalid."));
     }
     Ok(url)
 }
@@ -80,7 +133,7 @@ fn issuer() -> ApiResult<String> {
 
 fn client_id(issuer: &str) -> String {
     if cfg!(debug_assertions) && !issuer.starts_with(ACCOUNT_URL) {
-        if let Ok(id) = std::env::var("TRM_ACCOUNT_CLIENT_ID") {
+        if let Ok(id) = std::env::var("MIRAFUWA_ACCOUNT_CLIENT_ID") {
             return id;
         }
     }
@@ -102,7 +155,7 @@ fn read_saved(issuer: &str, client: &str) -> ApiResult<Option<Saved>> {
                 saved.client_id = client.into();
                 Some(saved)
             })
-            .map_err(|_| ApiError::new("session_invalid", "Sign in to TRM Account again.")),
+            .map_err(|_| ApiError::new("session_invalid", "Sign in to Mirafuwa ID again.")),
         Err(keyring::Error::NoEntry) => Ok(None),
         Err(_) => Err(ApiError::new(
             "credential_store_unavailable",
@@ -110,14 +163,9 @@ fn read_saved(issuer: &str, client: &str) -> ApiResult<Option<Saved>> {
         )),
     }
 }
-/// A sign-in saved under the shared client keeps working until the user signs in again.
 fn load(issuer: &str) -> ApiResult<Option<Saved>> {
     let client = client_id(issuer);
-    match read_saved(issuer, &client)? {
-        Some(saved) => Ok(Some(saved)),
-        None if client != LEGACY_CLIENT_ID => read_saved(issuer, LEGACY_CLIENT_ID),
-        None => Ok(None),
-    }
+    read_saved(issuer, &client)
 }
 fn forget(issuer: &str, client: &str) -> ApiResult<()> {
     match entry_for(issuer, client)?.delete_credential() {
@@ -129,8 +177,7 @@ fn forget(issuer: &str, client: &str) -> ApiResult<()> {
     }
 }
 fn forget_all(issuer: &str) -> ApiResult<()> {
-    forget(issuer, &client_id(issuer))?;
-    forget(issuer, LEGACY_CLIENT_ID)
+    forget(issuer, &client_id(issuer))
 }
 fn save(saved: &Saved) -> ApiResult<()> {
     entry_for(&saved.issuer, saved.client())?
@@ -148,7 +195,7 @@ fn http() -> ApiResult<reqwest::Client> {
         .redirect(reqwest::redirect::Policy::none())
         .timeout(std::time::Duration::from_secs(30))
         .build()
-        .map_err(|_| ApiError::new("account_unavailable", "Could not connect to TRM Account."))
+        .map_err(|_| ApiError::new("account_unavailable", "Could not connect to Mirafuwa ID."))
 }
 fn cache() -> &'static tokio::sync::Mutex<Option<Session>> {
     CACHE.get_or_init(|| tokio::sync::Mutex::new(None))
@@ -280,7 +327,7 @@ async fn sign_in(app: tauri::AppHandle) -> ApiResult {
         ),
         &CANCEL,
         "account_unavailable",
-        "Could not connect to TRM Account.",
+        "Could not connect to Mirafuwa ID.",
     )
     .await?;
     let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).await?;
@@ -321,7 +368,7 @@ async fn sign_in(app: tauri::AppHandle) -> ApiResult {
     let id_token = token.id_token().ok_or_else(|| {
         ApiError::new(
             "identity_missing",
-            "TRM Account did not return your profile.",
+            "Mirafuwa ID did not return your profile.",
         )
     })?;
     let verifier = client.id_token_verifier();
@@ -347,14 +394,14 @@ async fn sign_in(app: tauri::AppHandle) -> ApiResult {
         .map_err(|_| {
             ApiError::new(
                 "account_unavailable",
-                "Could not read your TRM Account profile.",
+                "Could not read your Mirafuwa ID profile.",
             )
         })?;
     let info: CoreUserInfoClaims = cancelable_request(
         info_request.request_async(&http),
         &CANCEL,
         "account_unavailable",
-        "Could not read your TRM Account profile.",
+        "Could not read your Mirafuwa ID profile.",
     )
     .await?;
     let name = info.name().and_then(|n| n.get(None)).map(|s| s.as_str());
@@ -362,14 +409,14 @@ async fn sign_in(app: tauri::AppHandle) -> ApiResult {
         "id": info.subject().as_str(),
         "email": info.email().map(|s| s.as_str()),
         "emailVerified": info.email_verified(),
-        "name": name.unwrap_or("TRM Account"),
+        "name": name.unwrap_or("Mirafuwa ID"),
     });
     let refresh = token
         .refresh_token()
         .ok_or_else(|| {
             ApiError::new(
                 "refresh_missing",
-                "TRM Account did not return a refresh token.",
+                "Mirafuwa ID did not return a refresh token.",
             )
         })?
         .secret()
@@ -384,20 +431,11 @@ async fn sign_in(app: tauri::AppHandle) -> ApiResult {
             issuer: issuer.clone(),
             refresh,
             profile: profile.clone(),
-            client_id: client.clone(),
+            client_id: client,
         })?;
-        if client != LEGACY_CLIENT_ID {
-            // Revoke the old shared-client sign-in on the server too, not only locally.
-            if let Ok(Some(legacy)) = read_saved(&issuer, LEGACY_CLIENT_ID) {
-                if let Err(reason) = revoke_refresh(&issuer, &legacy).await {
-                    crate::logging::shell_log!("Legacy sign-in revocation failed ({reason})");
-                }
-            }
-            let _ = forget(&issuer, LEGACY_CLIENT_ID);
-        }
         *cached = Some(Session::new(profile.clone(), &token));
     }
-    let html = "<!doctype html><meta charset=utf-8><title>TRM Account</title>\
+    let html = "<!doctype html><meta charset=utf-8><title>Mirafuwa ID</title>\
                 <p>You are signed in. Return to RVC Fabric.</p>";
     let response = format!(
         "HTTP/1.1 200 OK\r\n\
@@ -421,7 +459,7 @@ fn profile_after_user_info<E: std::error::Error + 'static>(
             "id": info.subject().as_str(),
             "email": info.email().map(|value| value.as_str()),
             "emailVerified": info.email_verified(),
-            "name": info.name().and_then(|value| value.get(None)).map(|value| value.as_str()).unwrap_or("TRM Account")
+            "name": info.name().and_then(|value| value.get(None)).map(|value| value.as_str()).unwrap_or("Mirafuwa ID")
         }, "offline": false})),
         Err(openidconnect::UserInfoError::Request(_)) => {
             Ok(json!({"profile": saved_profile, "offline": true}))
@@ -433,7 +471,7 @@ fn profile_after_user_info<E: std::error::Error + 'static>(
         }
         Err(_) => Err(ApiError::new(
             "account_unavailable",
-            "Could not read your TRM Account profile.",
+            "Could not read your Mirafuwa ID profile.",
         )),
     }
 }
@@ -465,10 +503,10 @@ pub(crate) async fn access_token() -> ApiResult<String> {
     if status["offline"] == true {
         return Err(ApiError::new(
             "unavailable",
-            "Could not connect to TRM Account.",
+            "Could not connect to Mirafuwa ID.",
         ));
     }
-    Err(ApiError::new("auth_required", "Sign in to TRM Account."))
+    Err(ApiError::new("auth_required", "Sign in to Mirafuwa ID."))
 }
 
 /// The access token when an account is signed in, or None without one or offline.
@@ -530,7 +568,7 @@ async fn refresh_session(issuer: String, cached: &mut Option<Session>) -> ApiRes
         .map_err(|_| {
             ApiError::new(
                 "account_unavailable",
-                "Could not read your TRM Account profile.",
+                "Could not read your Mirafuwa ID profile.",
             )
         })?
         .request_async(&http)
@@ -588,7 +626,7 @@ pub async fn community_account_author_profile(
                 .body(serde_json::to_string(&link).map_err(ApiError::invalid)?),
             None => http.get(endpoint),
         };
-        let unavailable = || ApiError::new("unavailable", "Could not connect to TRM Account.");
+        let unavailable = || ApiError::new("unavailable", "Could not connect to Mirafuwa ID.");
         let response = request
             .bearer_auth(token)
             .send()
@@ -603,7 +641,7 @@ pub async fn community_account_author_profile(
                 "invalid_author_link",
                 "Enter a public HTTPS link.",
             )),
-            401 => Err(ApiError::new("unauthorized", "Sign in to TRM Account.")),
+            401 => Err(ApiError::new("unauthorized", "Sign in to Mirafuwa ID.")),
             429 => Err(ApiError::new("rate_limited", "Please try again later.")),
             _ => Err(unavailable()),
         }
@@ -623,7 +661,7 @@ pub async fn community_account_sign_in(app: tauri::AppHandle) -> Result<Value, V
 }
 
 fn revoke_timeout() -> std::time::Duration {
-    let seconds = std::env::var("TRM_ACCOUNT_REVOKE_TIMEOUT_SECS")
+    let seconds = std::env::var("MIRAFUWA_ACCOUNT_REVOKE_TIMEOUT_SECS")
         .ok()
         .and_then(|value| value.parse::<u64>().ok())
         .filter(|value| *value > 0)
@@ -804,7 +842,7 @@ mod sign_out_tests {
         );
         assert_eq!(
             fields.get("client_id").map(String::as_str),
-            Some("tm-desktop-v1")
+            Some("mirafuwa-rvc-fabric")
         );
         assert_eq!(fields.len(), 3);
         assert!(removed.load(Ordering::Acquire));
@@ -817,15 +855,44 @@ mod sign_out_tests {
     fn new_sign_ins_use_the_product_client() {
         assert_eq!(
             client_id(&format!("{ACCOUNT_URL}/api/auth")),
-            "tm-rvc-fabric"
+            "mirafuwa-rvc-fabric"
         );
-        let mut legacy = saved(ACCOUNT_URL);
-        assert_eq!(legacy.client(), "tm-desktop-v1");
-        legacy.client_id = PRODUCT_CLIENT_ID.into();
-        assert_eq!(legacy.client(), "tm-rvc-fabric");
+        let mut current = saved(ACCOUNT_URL);
+        assert_eq!(current.client(), "mirafuwa-rvc-fabric");
+        current.client_id = PRODUCT_CLIENT_ID.into();
+        assert_eq!(current.client(), "mirafuwa-rvc-fabric");
         let stored: Saved =
             serde_json::from_value(json!({"issuer":"x","refresh":"r","profile":{}})).unwrap();
-        assert_eq!(stored.client(), "tm-desktop-v1");
+        assert_eq!(stored.client(), "mirafuwa-rvc-fabric");
+    }
+
+    #[test]
+    fn legacy_keyring_cleanup_targets_exact_pre_rebrand_entries() {
+        let mut deleted = Vec::new();
+        let removed = cleanup_legacy_credentials_with(|service, account| {
+            deleted.push((service.to_string(), account.to_string()));
+            Ok(true)
+        });
+        assert_eq!(removed, 2);
+        assert_eq!(
+            deleted,
+            vec![
+                (
+                    "TuringMirror.RVCFabric.Account".to_string(),
+                    "https://account.turingmirror.com/api/auth|tm-rvc-fabric".to_string(),
+                ),
+                (
+                    "TuringMirror.RVCFabric.Account".to_string(),
+                    "https://account.turingmirror.com/api/auth|tm-desktop-v1".to_string(),
+                ),
+            ]
+        );
+
+        let missing = cleanup_legacy_credentials_with(|_, _| Ok(false));
+        assert_eq!(missing, 0);
+
+        let failed = cleanup_legacy_credentials_with(|_, _| Err("store locked".into()));
+        assert_eq!(failed, 0);
     }
 
     #[tokio::test]
@@ -840,7 +907,7 @@ mod sign_out_tests {
         let fields = received.try_recv().unwrap();
         assert_eq!(
             fields.get("client_id").map(String::as_str),
-            Some("tm-rvc-fabric")
+            Some("mirafuwa-rvc-fabric")
         );
         server.abort();
     }

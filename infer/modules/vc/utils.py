@@ -3,8 +3,8 @@ import os
 
 
 def product_root() -> str:
-    """Install / repo root. Prefer TM_VOICE_ROOT (shell sets it); else cwd."""
-    env = (os.environ.get("TM_VOICE_ROOT") or "").strip()
+    """Install / repo root. Prefer MIRAFUWA_VOICE_ROOT (shell sets it); else cwd."""
+    env = (os.environ.get("MIRAFUWA_VOICE_ROOT") or "").strip()
     if env and os.path.isdir(env):
         return env
     return os.getcwd()
@@ -66,7 +66,7 @@ def load_hubert(config):
     apply_for(config)
 
     # Relative "assets/hubert/..." fails when cwd is not the product root, and
-    # fairseq only says "Model file not found". Resolve under TM_VOICE_ROOT.
+    # fairseq only says "Model file not found". Resolve under MIRAFUWA_VOICE_ROOT.
     path = resolve_under_product("assets", "hubert", "hubert_base.pt")
     if not os.path.isfile(path) or os.path.getsize(path) < 1_000_000:
         raise FileNotFoundError(

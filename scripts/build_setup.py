@@ -110,13 +110,13 @@ def write_payload_readme(out: Path) -> None:
 ========================================
 
 本包含：RVC Fabric 主程序、界面资源（frontend/）、引擎源码与配置。
-本包不含（首次运行时由程序从 CNB 下载）：
+本包不含（首次运行时由程序按需下载）：
   1. Runtime（绿色 Python，按显卡分版）
   2. engine-core（hubert / rmvpe 等变声资源，全卡共用）
   3. VB-Cable 虚拟声卡安装包
   4. audio-tools（ffmpeg / ffprobe，跳过 Runtime 时单独下载）
 
-CNB：https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases
+官网：https://www.mirafuwa.com/
 """
     (out / "使用说明.txt").write_text(text, encoding="utf-8")
 
@@ -234,7 +234,7 @@ def assemble_payload(out: Path, *, skip_exe: bool) -> None:
         "2. 下载 engine-core（hubert/rmvpe/ffmpeg）\n"
         "3. 下载 VB-Cable 安装包到本目录\n"
         "4. 在「说明」页点「安装虚拟声卡」（需 UAC）\n\n"
-        "CNB：https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases\n",
+        "官网：https://www.mirafuwa.com/\n",
         encoding="utf-8",
     )
     log("[vbcable] placeholder only")
@@ -247,12 +247,12 @@ def assemble_payload(out: Path, *, skip_exe: bool) -> None:
         "includes_engine_assets": False,
         "includes_engine_core": False,
         "includes_audio_tools": False,
-        "runtime_channel": "cnb_release",
+        "runtime_channel": "modelscope",
         "runtime_release_tag": "RVC-runtime",
-        "engine_core_channel": "cnb_lfs",
+        "engine_core_channel": "modelscope",
         "engine_core_path": "assets/core/engine-core-*.zip",
-        "vbcable_channel": "cnb_lfs",
-        "cnb_repo": "https://cnb.cool/Turing-Mirror/RVC-Fabric-Releases",
+        "vbcable_channel": "modelscope",
+        "website": "https://www.mirafuwa.com/",
         "installer": "inno_setup",
         "iss": ISS_FILE.relative_to(REPO).as_posix(),
         "note": "Runtime、变声资源、音频组件及 VB-Cable 按需补全。",

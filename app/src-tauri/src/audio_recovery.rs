@@ -322,7 +322,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            crate::worker::env_for_runtime(&root)["TM_AUDIO_IGNORED"],
+            crate::worker::env_for_runtime(&root)["MIRAFUWA_AUDIO_IGNORED"],
             list.to_string()
         );
         crate::config::update(
@@ -334,7 +334,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            crate::worker::env_for_runtime(&root)["TM_AUDIO_IGNORED"],
+            crate::worker::env_for_runtime(&root)["MIRAFUWA_AUDIO_IGNORED"],
             "[]"
         );
         assert_eq!(crate::config::read(&root)["ignored_audio_devices"], list);

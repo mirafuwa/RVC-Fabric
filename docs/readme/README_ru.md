@@ -8,7 +8,7 @@
 
 RVC Fabric представляет собой программу для Windows на основе [RVC](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI), которая изменяет голос в реальном времени.<br>Она работает в QQ, Discord и голосовых чатах игр, а также передаёт музыку и звуковые эффекты прямо в голосовой чат.
 
-**[Скачать для Windows](https://www.turingmirror.com/releases/rvc-fabric/setup.exe)**　　[Официальный сайт](https://www.turingmirror.com/products/rvc-fabric/)　　[Выпуски](https://github.com/Turing-Mirror/RVC-Fabric/releases)
+**[Скачать для Windows](https://cdn.mirafuwa.com/d/rvc-fabric-setup)**　　[Официальный сайт](https://www.mirafuwa.com/)　　[Выпуски](https://github.com/mirafuwa/RVC-Fabric/releases)
 
 </div>
 

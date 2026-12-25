@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { subscribeNativeDialogHint } from "trm-ui/fabric";
+import { subscribeNativeDialogHint } from "mirafuwa-ui/fabric";
 
 /**
  * 原生选择对话框开着时那条横幅。

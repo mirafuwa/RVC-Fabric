@@ -6,7 +6,7 @@
 
 安装器完成安装时登记当前安装，便携版本在首次运行时登记。也可使用 --register-api 只登记，--print-api-manifest 输出完整能力与 JSON Schema，--headless 启动后台服务。开发环境可用 --product-root 指定本软件的数据与运行环境目录。
 
-Windows 登记位于 %APPDATA%/TuringMirror/installed，运行记录位于 apps。多个安装按实例 ID 区分。客户端使用登记的随机回环端口与 Bearer 凭据；不固定端口，也不向网页或前端提供该凭据。该凭据仅供当前系统用户的本机程序使用。
+Windows 登记位于 %APPDATA%/Mirafuwa/installed，运行记录位于 apps。多个安装按实例 ID 区分。客户端使用登记的随机回环端口与 Bearer 凭据；不固定端口，也不向网页或前端提供该凭据。该凭据仅供当前系统用户的本机程序使用。
 
 ## MCP
 
@@ -39,7 +39,7 @@ rvc_convert 必填 input 与 modelPath，可选 indexPath、pitch、f0method、i
 
 ## 原始 API
 
-使用 WebSocket JSON-RPC 2.0，方法包括 app.hello、app.manifest、app.status、res.list、res.get、cap.call、job.list、job.get、job.cancel、app.show、app.quit。完整契约见 [trm-app-protocol](https://github.com/Turing-Mirror/trm-app-protocol/blob/main/docs/protocol-v1.md)。
+使用 WebSocket JSON-RPC 2.0，方法包括 app.hello、app.manifest、app.status、res.list、res.get、cap.call、job.list、job.get、job.cancel、app.show、app.quit。完整契约见 [mirafuwa-app-protocol](https://github.com/mirafuwa/mirafuwa-app-protocol/blob/main/docs/protocol-v1.md)。
 
 cap.call 接收 capability、arguments，以及可选 clientId/requestId。相同客户端及 requestId 返回已有任务，便于重连。服务器验证输入 Schema，不把参数错误包装成已成功的任务。进程中断后，未完成任务记录为 interrupted，不伪造推理断点续跑。
 
@@ -47,7 +47,7 @@ cap.call 接收 capability、arguments，以及可选 clientId/requestId。相�
 
 ### 安装社区音色包
 
-已下载社区音色 ZIP 后，可通过本机 `ui.invoke` 调用 `community_install_voice`。传入 `assetId`、`versionId`、`fileId` 和本机 `packagePath`。程序向社区核对公开版本、文件大小和 SHA-256，安装成功后返回音色的 `path`、`dir` 和 `name`。`res.list` 列出的 `rvc.voice` 可直接用于 `rvc.convert`。公开音色安装无需登录图灵镜账号。
+已下载社区音色 ZIP 后，可通过本机 `ui.invoke` 调用 `community_install_voice`。传入 `assetId`、`versionId`、`fileId` 和本机 `packagePath`。程序向社区核对公开版本、文件大小和 SHA-256，安装成功后返回音色的 `path`、`dir` 和 `name`。`res.list` 列出的 `rvc.voice` 可直接用于 `rvc.convert`。公开音色安装无需登录 Mirafuwa ID。
 
 ## 界面适配
 
@@ -61,6 +61,6 @@ Manifest 同时发布原前端入口和通用 Host 协议，供原生容器加�
 
 ### 前端运行接口适配
 
-Vite 使用固定版本的 `trm-app-protocol/vite` 插件处理 Tauri API 模块。页面存在通用 Host 连接时，调用通过该连接转发；普通独立窗口继续调用本软件的 Tauri 接口。适配不覆盖容器中已有的只读全局对象。
+Vite 使用固定版本的 `mirafuwa-app-protocol/vite` 插件处理 Tauri API 模块。页面存在通用 Host 连接时，调用通过该连接转发；普通独立窗口继续调用本软件的 Tauri 接口。适配不覆盖容器中已有的只读全局对象。
 
 修改前端配置后应重新构建并同步实际运行目录中的 `frontend`。验证包含模型列表、运行状态、页面切换和工具入口；不能仅凭构建成功判断集成可用。

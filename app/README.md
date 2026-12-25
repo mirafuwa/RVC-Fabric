@@ -65,7 +65,7 @@ npm run tauri:dev
 - Profiles: list / switch / save / import / export `.tmvp`
 - Import `.pth` / `.index` / `.zip`; delete / rename / promote legacy
 - Community voices live on the **Community** page. The catalog combines approved
-  TRM Community releases with `thirdparty_voices` from the existing online
+  Mirafuwa Community releases with `thirdparty_voices` from the existing online
   manifest, with independent caches and concurrent refreshes. Migrated entries
   use the Community version; legacy official packs remain in the starter catalog.
   Source filters (All / Community / Third-party) work with search and series

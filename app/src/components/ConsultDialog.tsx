@@ -3,7 +3,7 @@ import { diagnosticOf } from "../lib/diagnostics";
 import { useCallback, useEffect, useState } from "react";
 import { invoke, invokeFor } from "../lib/invoke";
 import { listen } from "../lib/listen";
-import { TextArea } from "trm-ui";
+import { TextArea } from "mirafuwa-ui";
 import { Btn } from "./ui";
 import { t } from "../i18n/t";
 import { Modal } from "./Modal";

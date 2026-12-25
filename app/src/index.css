@@ -1,7 +1,7 @@
 @import "tailwindcss";
-@import "trm-ui/styles.css";
+@import "mirafuwa-ui/styles.css";
 
-/* Product presentation; behavior and shared tokens are supplied by TRM UI. */
+/* Product presentation; behavior and shared tokens are supplied by Mirafuwa UI. */
 :root {
   --page-head-top: 26px;
   --overlay-exit-fill: forwards;
@@ -175,8 +175,8 @@
 }
 
 /* Embedded hosts own the outer window; application navigation stays intact. */
-[data-trm-host="embedded"] .native-window-controls { display: none; }
+[data-mirafuwa-host="embedded"] .native-window-controls { display: none; }
 
 /* Catalog transitions grow with their content; the surrounding page owns scrolling.
    QueueList's default containment otherwise traps wheel/trackpad input here. */
-.trm-queue-list.catalog-transition { overscroll-behavior: auto; }
+.mirafuwa-queue-list.catalog-transition { overscroll-behavior: auto; }

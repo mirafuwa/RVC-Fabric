@@ -42,9 +42,24 @@ class R2Tests(unittest.TestCase):
         puts = [e for e in events if e[:3] == ("r2", "object", "put")]
         deletes = [e for e in events if e[:3] == ("r2", "object", "delete")]
         self.assertEqual(len(puts), 2)
-        self.assertEqual(deletes, [("r2", "object", "delete", "trm-releases/product/Setup-1.0.0.exe", "--remote")])
+        self.assertEqual(deletes, [("r2", "object", "delete", "mirafuwa-releases/product/Setup-1.0.0.exe", "--remote")])
         self.assertEqual(events[-1], deletes[0])
         self.assertIn("--remote", puts[0])
+
+    def test_publish_release_file_puts_under_releases_prefix_and_verifies(self):
+        manifest = Path(self.temp.name) / "updater.json"
+        manifest.write_bytes(b'{"version":"2.0.0"}\n')
+        sha = hashlib.sha256(manifest.read_bytes()).hexdigest()
+        size = manifest.stat().st_size
+        calls = []
+        with patch.object(self.publisher, "wrangler", side_effect=lambda *args: calls.append(args)), \
+             patch.object(storage, "download_identity", return_value=(sha, size)):
+            url = self.publisher.publish_release_file("updater.json", manifest)
+        self.assertEqual(url, "https://cdn.mirafuwa.com/releases/product/updater.json")
+        self.assertEqual(calls, [(
+            "r2", "object", "put", "mirafuwa-releases/releases/product/updater.json",
+            "--file", str(manifest), "--content-type", "application/json", "--remote",
+        )])
 
     def test_size_mismatch_stops_before_fixed_upload_and_cleanup(self):
         with patch.object(self.publisher, "list_keys", return_value=self.keys), \

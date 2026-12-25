@@ -14,7 +14,7 @@ use std::{
     net::{IpAddr, SocketAddr},
     time::Duration,
 };
-use trm_app_protocol::lan::devices::DeviceKind;
+use mirafuwa_app_protocol::lan::devices::DeviceKind;
 
 pub fn addresses() -> Vec<String> {
     let mut interfaces = if_addrs::get_if_addrs().unwrap_or_default();
@@ -74,7 +74,7 @@ pub(super) fn authorize(s: &Service, headers: &HeaderMap) -> Result<pairing::Dev
                 )
             })
             .ok_or(StatusCode::FORBIDDEN)?;
-        trm_app_protocol::lan::web::check_origin(
+        mirafuwa_app_protocol::lan::web::check_origin(
             headers
                 .get("host")
                 .and_then(|v| v.to_str().ok())
@@ -246,7 +246,7 @@ async fn pair(
                 )
             })
             .unwrap_or_default();
-        if trm_app_protocol::lan::web::check_origin(
+        if mirafuwa_app_protocol::lan::web::check_origin(
             headers
                 .get("host")
                 .and_then(|v| v.to_str().ok())

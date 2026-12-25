@@ -37,8 +37,8 @@ def _load_build_catalog():
 
 bc = _load_build_catalog()
 COVERS = {
-    "kiki": "https://api.turingmirror.com/v1/community/assets/kiki/cover?v=1",
-    "tomori": "https://api.turingmirror.com/v1/community/assets/tomori/cover?v=1",
+    "kiki": "https://api.mirafuwa.com/v1/community/assets/kiki/cover?v=1",
+    "tomori": "https://api.mirafuwa.com/v1/community/assets/tomori/cover?v=1",
 }
 # 测试不触网：社区封面用固定映射代替。
 bc.community_covers = lambda rep: dict(COVERS)

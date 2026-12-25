@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, memo, type ReactNode } from "react";
 import { Block, Btn, Group, PageHead, PagePad } from "../components/ui";
 import { useErrorNoticeEffect } from "../components/ErrorNote";
-import { Pane, Panes, useNotify, usePageActive, usePaged, usePaneOn } from "trm-ui";
+import { Pane, Panes, useNotify, usePageActive, usePaged, usePaneOn } from "mirafuwa-ui";
 import { CommunityActions, useCommunityAccount } from "../components/CommunityActions";
 import { CommunityBatchPublisher } from "../components/CommunityBatchPublisher";
 import { CommunityAuthorModels } from "../components/CommunityModelList";

@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { usePaneOn } from "trm-ui";
+import { usePaneOn } from "mirafuwa-ui";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "../lib/invoke";
 

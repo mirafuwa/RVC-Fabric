@@ -48,4 +48,4 @@ export function fallbackPack(): Dict {
   return PACKS["zh-CN"]!;
 }
 
-export { lookup, interpolate } from "trm-ui";
+export { lookup, interpolate } from "mirafuwa-ui";

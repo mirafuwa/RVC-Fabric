@@ -63,7 +63,7 @@ class Config:
             self.noautoopen,
             self.dml,
         ) = self.arg_parse()
-        # 唯一后端选择结果（E-03）：用户显式选择 > TM_ACCEL > TM_USE_DML/--dml > 自动。
+        # 唯一后端选择结果（E-03）：用户显式选择 > MIRAFUWA_ACCEL > MIRAFUWA_USE_DML/--dml > 自动。
         # accel 是策略（auto|cuda|dml|cpu），device_config 全程只看它和硬件事实，
         # 不允许「界面选了 cpu，CUDA 可用就还是走 cuda」。
         self.accel = self._resolve_accel(self.dml)
@@ -83,18 +83,18 @@ class Config:
     def _resolve_accel(cli_dml: bool) -> str:
         """归一化后端策略：auto|cuda|dml|cpu。
 
-        优先级：TM_ACCEL 显式值 > TM_USE_DML / --dml（旧兼容口）> auto。
-        TM_ACCEL 是壳层把用户选择传进来的通道；用户在系统环境变量里手设
-        TM_ACCEL 时同样生效——两边语义一致，都是「指定了这个后端」。
+        优先级：MIRAFUWA_ACCEL 显式值 > MIRAFUWA_USE_DML / --dml（旧兼容口）> auto。
+        MIRAFUWA_ACCEL 是壳层把用户选择传进来的通道；用户在系统环境变量里手设
+        MIRAFUWA_ACCEL 时同样生效——两边语义一致，都是「指定了这个后端」。
         """
-        accel = os.environ.get("TM_ACCEL", "").strip().lower()
+        accel = os.environ.get("MIRAFUWA_ACCEL", "").strip().lower()
         if accel in ("directml", "amd", "intel"):
             accel = "dml"
         if accel == "nvidia":
             accel = "cuda"
         if accel in ("cuda", "dml", "cpu"):
             return accel
-        force = os.environ.get("TM_USE_DML", "").strip().lower()
+        force = os.environ.get("MIRAFUWA_USE_DML", "").strip().lower()
         if force in ("1", "true", "yes") or cli_dml:
             return "dml"
         return "auto"
@@ -103,15 +103,15 @@ class Config:
     def _resolve_dml_flag(cli_dml: bool) -> bool:
         """Match official RVC: CLI --dml, plus env auto for single dual-backend pack.
 
-        TM_USE_DML=1/0 forces; TM_ACCEL=auto|cuda|dml|cpu selects policy.
+        MIRAFUWA_USE_DML=1/0 forces; MIRAFUWA_ACCEL=auto|cuda|dml|cpu selects policy.
         Auto: CUDA if available, else DirectML if torch_directml works, else CPU.
         """
-        force = os.environ.get("TM_USE_DML", "").strip().lower()
+        force = os.environ.get("MIRAFUWA_USE_DML", "").strip().lower()
         if force in ("1", "true", "yes"):
             return True
         if force in ("0", "false", "no"):
             return False
-        accel = os.environ.get("TM_ACCEL", "").strip().lower()
+        accel = os.environ.get("MIRAFUWA_ACCEL", "").strip().lower()
         if accel in ("directml", "amd", "intel"):
             accel = "dml"
         if accel == "dml":

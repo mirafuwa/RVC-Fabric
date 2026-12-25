@@ -154,14 +154,14 @@ class CudnnBenchmarkGateTests(unittest.TestCase):
     def setUp(self):
         import os
 
-        self._old = os.environ.pop("TM_CUDNN_BENCHMARK", None)
+        self._old = os.environ.pop("MIRAFUWA_CUDNN_BENCHMARK", None)
 
     def tearDown(self):
         import os
 
-        os.environ.pop("TM_CUDNN_BENCHMARK", None)
+        os.environ.pop("MIRAFUWA_CUDNN_BENCHMARK", None)
         if self._old is not None:
-            os.environ["TM_CUDNN_BENCHMARK"] = self._old
+            os.environ["MIRAFUWA_CUDNN_BENCHMARK"] = self._old
 
     def test_short_single_file_is_off(self):
         from infer.lib.torch_runtime import want_cudnn_benchmark
@@ -183,9 +183,9 @@ class CudnnBenchmarkGateTests(unittest.TestCase):
 
         from infer.lib.torch_runtime import want_cudnn_benchmark
 
-        os.environ["TM_CUDNN_BENCHMARK"] = "1"
+        os.environ["MIRAFUWA_CUDNN_BENCHMARK"] = "1"
         self.assertTrue(want_cudnn_benchmark(total_seconds=1.0, total_files=1))
-        os.environ["TM_CUDNN_BENCHMARK"] = "0"
+        os.environ["MIRAFUWA_CUDNN_BENCHMARK"] = "0"
         self.assertFalse(want_cudnn_benchmark(total_seconds=9999.0, total_files=99))
 
     def test_no_args_defaults_to_off(self):
@@ -226,7 +226,7 @@ class DmlErrorTextTests(unittest.TestCase):
         msg = friendly_error(DML_GRAD_MULTIPLY_TB)
         self.assertNotIn("site-packages", msg)
         self.assertIn("DirectML", msg)
-        self.assertIn("TM_USE_DML=0", msg)
+        self.assertIn("MIRAFUWA_USE_DML=0", msg)
         self.assertIn("PrivateUse1", msg)  # 原始报错那一行还留着
 
     def test_friendly_error_stays_detectable(self):
@@ -534,18 +534,18 @@ class OomRetryShrinksWindowsTests(unittest.TestCase):
     def setUp(self):
         import os
 
-        self._old_frames = os.environ.pop("TM_RMVPE_MAX_FRAMES", None)
-        self._old_xmax = os.environ.pop("TM_VC_X_MAX", None)
+        self._old_frames = os.environ.pop("MIRAFUWA_RMVPE_MAX_FRAMES", None)
+        self._old_xmax = os.environ.pop("MIRAFUWA_VC_X_MAX", None)
 
     def tearDown(self):
         import os
 
-        os.environ.pop("TM_RMVPE_MAX_FRAMES", None)
-        os.environ.pop("TM_VC_X_MAX", None)
+        os.environ.pop("MIRAFUWA_RMVPE_MAX_FRAMES", None)
+        os.environ.pop("MIRAFUWA_VC_X_MAX", None)
         if self._old_frames is not None:
-            os.environ["TM_RMVPE_MAX_FRAMES"] = self._old_frames
+            os.environ["MIRAFUWA_RMVPE_MAX_FRAMES"] = self._old_frames
         if self._old_xmax is not None:
-            os.environ["TM_VC_X_MAX"] = self._old_xmax
+            os.environ["MIRAFUWA_VC_X_MAX"] = self._old_xmax
 
     def test_first_oom_calls_pipeline_shrink_then_succeeds(self):
         import os
@@ -596,8 +596,8 @@ class OomRetryShrinksWindowsTests(unittest.TestCase):
             )
             self.assertEqual(vc.calls, 2)
             self.assertEqual(vc.pipeline.shrunk, 1)
-            self.assertEqual(os.environ.get("TM_VC_X_MAX"), "4")
-            self.assertEqual(os.environ.get("TM_RMVPE_MAX_FRAMES"), "512")
+            self.assertEqual(os.environ.get("MIRAFUWA_VC_X_MAX"), "4")
+            self.assertEqual(os.environ.get("MIRAFUWA_RMVPE_MAX_FRAMES"), "512")
             self.assertTrue(dest.is_file())
 
 
@@ -621,7 +621,7 @@ class ManifestTests(unittest.TestCase):
     def test_model_index_follows_library_binding_and_local_fallback(self):
         import json
 
-        with tempfile.TemporaryDirectory() as td, patch.dict("os.environ", {"TM_VOICE_ROOT": td}):
+        with tempfile.TemporaryDirectory() as td, patch.dict("os.environ", {"MIRAFUWA_VOICE_ROOT": td}):
             root = Path(td)
             folder = root / "User_Data/models/A"
             folder.mkdir(parents=True)
@@ -661,7 +661,7 @@ class ManifestTests(unittest.TestCase):
             self.assertEqual(model_index_path(str(trained / "b.pth")), str((trained / "b.INDEX").resolve()))
 
     def test_model_index_supports_legacy_user_data_directory(self):
-        with tempfile.TemporaryDirectory() as td, patch.dict("os.environ", {"TM_VOICE_ROOT": td}):
+        with tempfile.TemporaryDirectory() as td, patch.dict("os.environ", {"MIRAFUWA_VOICE_ROOT": td}):
             folder = Path(td) / "UserData/models/A"
             folder.mkdir(parents=True)
             model, index = folder / "a.pth", folder / "a.index"

@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { ImageCropDialog } from "trm-ui";
+import { ImageCropDialog } from "mirafuwa-ui";
 import { useI18n } from "../i18n";
 import { coverDataUrl, pickCoverImage, setVoiceCover, type VoiceModel } from "../lib/voices";
 

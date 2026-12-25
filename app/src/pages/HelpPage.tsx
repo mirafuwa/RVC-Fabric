@@ -1,7 +1,7 @@
 import { ErrorDialog } from "../components/ErrorNote";
 import { diagnosticOf } from "../lib/diagnostics";
 import { useEffect, useMemo, useRef, useState, memo } from "react";
-import { SearchBox } from "trm-ui";
+import { SearchBox } from "mirafuwa-ui";
 import {
   AccordionGroup,
   Block,

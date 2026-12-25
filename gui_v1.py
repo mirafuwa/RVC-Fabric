@@ -201,7 +201,7 @@ if __name__ == "__main__":
     import FreeSimpleGUI as sg
     from tools.audio_backend import load_sounddevice, filter_devices
     sd = load_sounddevice()
-    if os.environ.get("TM_REALTIME_WORKER", "").strip() in ("1", "true", "yes"):
+    if os.environ.get("MIRAFUWA_REALTIME_WORKER", "").strip() in ("1", "true", "yes"):
         try:
             from tools.worker_protocol import write_status as _boot_status
             from tools.msg_codes import ENGINE_IMPORTING, status_fields as _boot_sf
@@ -219,7 +219,7 @@ if __name__ == "__main__":
     import torch.nn.functional as F
     import torchaudio.transforms as tat
 
-    if os.environ.get("TM_REALTIME_WORKER", "").strip() in ("1", "true", "yes"):
+    if os.environ.get("MIRAFUWA_REALTIME_WORKER", "").strip() in ("1", "true", "yes"):
         try:
             from tools.worker_protocol import write_status as _boot_status2
             from tools.msg_codes import ENGINE_IMPORTING, status_fields as _boot_sf2
@@ -391,7 +391,7 @@ if __name__ == "__main__":
             # 音频线程想发的普通状态（进度/提示语）也走队列：write_status 现在
             # 进程内串行，音频回调在这等磁盘就是炸点，由主循环代写。
             self._status_hints = []
-            self.worker_mode = os.environ.get("TM_REALTIME_WORKER", "").strip().lower() in (
+            self.worker_mode = os.environ.get("MIRAFUWA_REALTIME_WORKER", "").strip().lower() in (
                 "1",
                 "true",
                 "yes",
@@ -838,8 +838,8 @@ if __name__ == "__main__":
             self.event_handler()
 
         def _try_auto_start_vc(self):
-            """Main app sets TM_AUTO_START_VC=1 when user clicks 开启变声."""
-            flag = os.environ.get("TM_AUTO_START_VC", "").strip().lower()
+            """Main app sets MIRAFUWA_AUTO_START_VC=1 when user clicks 开启变声."""
+            flag = os.environ.get("MIRAFUWA_AUTO_START_VC", "").strip().lower()
             if flag not in ("1", "true", "yes"):
                 return
             try:
@@ -849,7 +849,7 @@ if __name__ == "__main__":
                     return
                 if self.set_values(values) is not True:
                     return
-                printt("auto-start VC (TM_AUTO_START_VC)")
+                printt("auto-start VC (MIRAFUWA_AUTO_START_VC)")
                 printt("cuda_is_available: %s", torch.cuda.is_available())
                 self.start_vc()
                 if self.audio_proc is not None:
@@ -1544,7 +1544,7 @@ if __name__ == "__main__":
             meta = {"created": time.strftime("%Y-%m-%d %H:%M:%S")}
             try:
                 meta["mode"] = (
-                    "worker" if os.environ.get("TM_REALTIME_WORKER") == "1" else "gui"
+                    "worker" if os.environ.get("MIRAFUWA_REALTIME_WORKER") == "1" else "gui"
                 )
                 meta["torch"] = str(getattr(torch, "__version__", ""))
                 meta["device"] = str(self.config.device)
@@ -1570,7 +1570,7 @@ if __name__ == "__main__":
             from tools.perf_report import MIN_SESSION_SAMPLES, should_save
 
             out_dir = os.path.join("User_Data", "perf_reports")
-            if os.environ.get("TM_PERF_REPORT") != "1":
+            if os.environ.get("MIRAFUWA_PERF_REPORT") != "1":
                 # occasional sampling: skip trivial sessions and rate-limit
                 if perf.summary().get("n", 0) < MIN_SESSION_SAMPLES:
                     return
@@ -1593,9 +1593,9 @@ if __name__ == "__main__":
                 flag_vc = True
                 # Occasional local perf sampling (User_Data/perf_reports): saved
                 # at most once per interval, never uploaded — users share the
-                # file themselves. TM_PERF_REPORT=0 disables, =1 forces saving.
+                # file themselves. MIRAFUWA_PERF_REPORT=0 disables, =1 forces saving.
                 try:
-                    if os.environ.get("TM_PERF_REPORT") != "0":
+                    if os.environ.get("MIRAFUWA_PERF_REPORT") != "0":
                         from tools.perf_report import PerfCollector
 
                         self._perf = PerfCollector(self._perf_meta())
@@ -3927,7 +3927,7 @@ if __name__ == "__main__":
                     error=f"{type(e).__name__}: {e}",
                 )
                 text = (str(e) or "").strip()
-                gpu_nv = os.environ.get("TM_NVIDIA_GPUS", "").replace("|", "、")
+                gpu_nv = os.environ.get("MIRAFUWA_NVIDIA_GPUS", "").replace("|", "、")
                 gpu_now = str(
                     getattr(getattr(self, "config", None), "gpu_name", "") or ""
                 )
@@ -4391,7 +4391,7 @@ if __name__ == "__main__":
                 )
 
                 if getattr(getattr(self, "config", None), "nvidia_cuda_missing", False):
-                    gpu = os.environ.get("TM_NVIDIA_GPUS", "").replace("|", "、") or "NVIDIA"
+                    gpu = os.environ.get("MIRAFUWA_NVIDIA_GPUS", "").replace("|", "、") or "NVIDIA"
                     base.update(_sf_ready(ENGINE_NVIDIA_CUDA_MISSING, {"gpu": gpu}))
                 else:
                     base.update(_sf_ready(ENGINE_READY))

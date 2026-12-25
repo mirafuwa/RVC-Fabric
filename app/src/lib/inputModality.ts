@@ -1,1 +1,1 @@
-export { trackInputModality } from "trm-ui";
+export { trackInputModality } from "mirafuwa-ui";

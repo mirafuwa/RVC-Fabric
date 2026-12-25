@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { DockableModal, TransferProgress } from "trm-ui";
+import { DockableModal, TransferProgress } from "mirafuwa-ui";
 import { listen } from "../lib/listen";
 import { Btn } from "./ui";
 import { ErrorNote } from "./ErrorNote";

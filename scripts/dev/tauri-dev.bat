@@ -18,11 +18,11 @@ REM 默认使用隔离的 Cargo 缓存，避免复用其他检出目录的绝对
 if not defined CARGO_TARGET_DIR set "CARGO_TARGET_DIR=%TEMP%\RVC-Fabric\cargo-target"
 
 REM 产品根 = 仓库根（paths.rs 也会自己爬；显式更稳）
-set "TM_VOICE_ROOT=%CD%"
+set "MIRAFUWA_VOICE_ROOT=%CD%"
 echo === RVC Fabric 开发版 ===
-echo 仓库: %TM_VOICE_ROOT%
+echo 仓库: %MIRAFUWA_VOICE_ROOT%
 echo Cargo target: %CARGO_TARGET_DIR%
-echo [env] TM_VOICE_ROOT=%TM_VOICE_ROOT%
+echo [env] MIRAFUWA_VOICE_ROOT=%MIRAFUWA_VOICE_ROOT%
 
 if not exist "Runtime\pythonw.exe" (
   echo [注意] 没有 Runtime\pythonw.exe —— 界面能开，变声 worker 起不来。

@@ -1850,7 +1850,7 @@ pub fn import_files(
         match ext.as_str() {
             "zip" => match crate::store::install_voice_pack_zip(
                 root, &path, "", "",
-                false, // local user import — never mark as 图灵镜 official
+                false, // local user import — never mark as Mirafuwa official
                 None,  // 本地导入没有清单条目，多语言信息只能靠包里自带的
             ) {
                 Ok(info) => models.push(info),

@@ -1,8 +1,8 @@
 import type { ComponentProps } from "react";
-import { RangeBar as SharedRangeBar, Slider as SharedSlider } from "trm-ui";
+import { RangeBar as SharedRangeBar, Slider as SharedSlider } from "mirafuwa-ui";
 import { useI18n } from "../i18n";
 
-export { Field, SliderValue, Toggle } from "trm-ui";
+export { Field, SliderValue, Toggle } from "mirafuwa-ui";
 export { Select, type SelectOption } from "./Select";
 export function RangeBar(props: ComponentProps<typeof SharedRangeBar>) {
   const { t } = useI18n();

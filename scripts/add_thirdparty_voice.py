@@ -44,7 +44,7 @@ def _default_cnb() -> Path:
 
 DEFAULT_CNB = _default_cnb()
 DEFAULT_ENDPOINT = "https://hf-mirror.com"
-UA = "Turing-Mirror/RVC-Fabric (https://github.com/Turing-Mirror/RVC-Fabric)"
+UA = "Mirafuwa/RVC-Fabric (https://github.com/mirafuwa/RVC-Fabric)"
 TIMEOUT = 15
 
 
