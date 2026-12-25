@@ -21,7 +21,7 @@
     "qq_group": "",
     "qq_link": "",
     "sharepoint_full": "",
-    "note": "推荐：下载 Setup 薄包 → 启动器补全 Runtime。音色见 CNB LFS；Runtime 见 CNB Release（标签 RVC-runtime）。"
+    "note": "推荐：下载 Setup 薄包 → 启动器补全 Runtime。音色与 Runtime 见 Mirafuwa Cloud R2。"
   },
   "runtime_release_tag": "RVC-runtime",
   "engine_core": {
@@ -996,7 +996,7 @@
       "description_i18n": {
         "en-US": "Official RVC Fabric voice pack trained and published by Mirafuwa.",
         "ja-JP": "Mirafuwa が学習・公開したRVC Fabric公式音声パックです。",
-        "ko-KR": "TRM이 학습하고 공개한 RVC Fabric 공식 음색 팩입니다.",
+        "ko-KR": "Mirafuwa가 학습하고 공개한 RVC Fabric 공식 음색 팩입니다.",
         "zh-TW": "由 Mirafuwa 訓練並發布的 RVC Fabric 官方音色包。",
         "es-ES": "Paquete de voz oficial de RVC Fabric, entrenado y publicado por Mirafuwa.",
         "fr-FR": "Pack de voix officiel de RVC Fabric, entraîné et publié par Mirafuwa.",
@@ -1054,7 +1054,7 @@
       "description_i18n": {
         "en-US": "Official RVC Fabric voice pack trained and published by Mirafuwa.",
         "ja-JP": "Mirafuwa が学習・公開したRVC Fabric公式音声パックです。",
-        "ko-KR": "TRM이 학습하고 공개한 RVC Fabric 공식 음색 팩입니다.",
+        "ko-KR": "Mirafuwa가 학습하고 공개한 RVC Fabric 공식 음색 팩입니다.",
         "zh-TW": "由 Mirafuwa 訓練並發布的 RVC Fabric 官方音色包。",
         "es-ES": "Paquete de voz oficial de RVC Fabric, entrenado y publicado por Mirafuwa.",
         "fr-FR": "Pack de voix officiel de RVC Fabric, entraîné et publié par Mirafuwa.",
@@ -1112,7 +1112,7 @@
       "description_i18n": {
         "en-US": "Official RVC Fabric voice pack trained and published by Mirafuwa.",
         "ja-JP": "Mirafuwa が学習・公開したRVC Fabric公式音声パックです。",
-        "ko-KR": "TRM이 학습하고 공개한 RVC Fabric 공식 음색 팩입니다.",
+        "ko-KR": "Mirafuwa가 학습하고 공개한 RVC Fabric 공식 음색 팩입니다.",
         "zh-TW": "由 Mirafuwa 訓練並發布的 RVC Fabric 官方音色包。",
         "es-ES": "Paquete de voz oficial de RVC Fabric, entrenado y publicado por Mirafuwa.",
         "fr-FR": "Pack de voix officiel de RVC Fabric, entraîné et publié par Mirafuwa.",
@@ -1170,7 +1170,7 @@
       "description_i18n": {
         "en-US": "Official RVC Fabric voice pack trained and published by Mirafuwa.",
         "ja-JP": "Mirafuwa が学習・公開したRVC Fabric公式音声パックです。",
-        "ko-KR": "TRM이 학습하고 공개한 RVC Fabric 공식 음색 팩입니다.",
+        "ko-KR": "Mirafuwa가 학습하고 공개한 RVC Fabric 공식 음색 팩입니다.",
         "zh-TW": "由 Mirafuwa 訓練並發布的 RVC Fabric 官方音色包。",
         "es-ES": "Paquete de voz oficial de RVC Fabric, entrenado y publicado por Mirafuwa.",
         "fr-FR": "Pack de voix officiel de RVC Fabric, entraîné et publié par Mirafuwa.",
@@ -1228,7 +1228,7 @@
       "description_i18n": {
         "en-US": "Official RVC Fabric voice pack trained and published by Mirafuwa.",
         "ja-JP": "Mirafuwa が学習・公開したRVC Fabric公式音声パックです。",
-        "ko-KR": "TRM이 학습하고 공개한 RVC Fabric 공식 음색 팩입니다.",
+        "ko-KR": "Mirafuwa가 학습하고 공개한 RVC Fabric 공식 음색 팩입니다.",
         "zh-TW": "由 Mirafuwa 訓練並發布的 RVC Fabric 官方音色包。",
         "es-ES": "Paquete de voz oficial de RVC Fabric, entrenado y publicado por Mirafuwa.",
         "fr-FR": "Pack de voix officiel de RVC Fabric, entraîné et publié par Mirafuwa.",
@@ -1286,7 +1286,7 @@
       "description_i18n": {
         "en-US": "Official RVC Fabric voice pack trained and published by Mirafuwa.",
         "ja-JP": "Mirafuwa が学習・公開したRVC Fabric公式音声パックです。",
-        "ko-KR": "TRM이 학습하고 공개한 RVC Fabric 공식 음색 팩입니다.",
+        "ko-KR": "Mirafuwa가 학습하고 공개한 RVC Fabric 공식 음색 팩입니다.",
         "zh-TW": "由 Mirafuwa 訓練並發布的 RVC Fabric 官方音色包。",
         "es-ES": "Paquete de voz oficial de RVC Fabric, entrenado y publicado por Mirafuwa.",
         "fr-FR": "Pack de voix officiel de RVC Fabric, entraîné et publié par Mirafuwa.",
@@ -1344,7 +1344,7 @@
       "description_i18n": {
         "en-US": "Official RVC Fabric voice pack trained and published by Mirafuwa.",
         "ja-JP": "Mirafuwa が学習・公開したRVC Fabric公式音声パックです。",
-        "ko-KR": "TRM이 학습하고 공개한 RVC Fabric 공식 음색 팩입니다.",
+        "ko-KR": "Mirafuwa가 학습하고 공개한 RVC Fabric 공식 음색 팩입니다.",
         "zh-TW": "由 Mirafuwa 訓練並發布的 RVC Fabric 官方音色包。",
         "es-ES": "Paquete de voz oficial de RVC Fabric, entrenado y publicado por Mirafuwa.",
         "fr-FR": "Pack de voix officiel de RVC Fabric, entraîné et publié par Mirafuwa.",
@@ -1402,7 +1402,7 @@
       "description_i18n": {
         "en-US": "Official RVC Fabric voice pack trained and published by Mirafuwa.",
         "ja-JP": "Mirafuwa が学習・公開したRVC Fabric公式音声パックです。",
-        "ko-KR": "TRM이 학습하고 공개한 RVC Fabric 공식 음색 팩입니다.",
+        "ko-KR": "Mirafuwa가 학습하고 공개한 RVC Fabric 공식 음색 팩입니다.",
         "zh-TW": "由 Mirafuwa 訓練並發布的 RVC Fabric 官方音色包。",
         "es-ES": "Paquete de voz oficial de RVC Fabric, entrenado y publicado por Mirafuwa.",
         "fr-FR": "Pack de voix officiel de RVC Fabric, entraîné et publié par Mirafuwa.",
@@ -1460,7 +1460,7 @@
       "description_i18n": {
         "en-US": "Japanese RVC Fabric voice pack published by Mirafuwa from a model provided by Wittin.",
         "ja-JP": "蔚汀Wittinが提供したモデルを、Mirafuwa がRVC Fabric用音声パックとして整理・公開しました。",
-        "ko-KR": "蔚汀Wittin이 제공한 모델을 TRM이 RVC Fabric용 음색 팩으로 정리해 공개했습니다.",
+        "ko-KR": "蔚汀Wittin이 제공한 모델을 Mirafuwa가 RVC Fabric용 음색 팩으로 정리해 공개했습니다.",
         "zh-TW": "由蔚汀Wittin提供模型，Mirafuwa 整理並發布為 RVC Fabric 日語音色包。",
         "es-ES": "Paquete de voz japonés de RVC Fabric publicado por Mirafuwa a partir de un modelo proporcionado por Wittin.",
         "fr-FR": "Pack de voix japonais RVC Fabric publié par Mirafuwa à partir d’un modèle fourni par Wittin.",

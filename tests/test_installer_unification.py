@@ -322,6 +322,15 @@ class InstallerHooks(unittest.TestCase):
         self.assertIn("${LEGACY_MANUPRODUCTKEY_TM}", hooks)
         self.assertIn("${LEGACY_MANUPRODUCTKEY_LOWER}", hooks)
 
+    def test_reinstall_page_defaults_to_in_place_upgrade(self):
+        """手动双击升级包时默认勾选不卸载覆盖安装，避免误删 Runtime / User_Data。"""
+        tpl = (REPO / "app" / "src-tauri" / "installer-template.nsi").read_text(encoding="utf-8")
+        page = tpl[tpl.index("Function PageReinstall") : tpl.index("Function PageReinstallUpdateSelection")]
+        self.assertIn("${If} $R0 = 1", page)
+        self.assertIn('${AndIf} $ReinstallPageCheck == ""', page)
+        self.assertIn("StrCpy $ReinstallPageCheck 2", page)
+        self.assertIn("${NSD_SetFocus} $R3", page)
+
 
 if __name__ == "__main__":
     unittest.main()
