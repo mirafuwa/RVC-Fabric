@@ -2399,7 +2399,8 @@
     "communityOpenBrowser": "Ouvrir dans le navigateur",
     "monitorLoopbackBlocked": "Le retour local ne peut pas utiliser un câble virtuel (CABLE Input) ni le périphérique de sortie vocale actif afin d'éviter un larsen. Choisissez un casque ou des haut-parleurs.",
     "diagOpenCommunity": "Ouvrir la communauté Mirafuwa",
-    "diagCopyAndCommunity": "Si le problème persiste, cliquez sur « Copier l'erreur complète » puis publiez-le dans la communauté Mirafuwa intégrée."
+    "diagCopyAndCommunity": "Si le problème persiste, cliquez sur « Copier l'erreur complète » puis publiez-le dans la communauté Mirafuwa intégrée.",
+    "communityBack": "Retour"
   },
   "extras": {
     "engineTitle": "Ressources moteur",

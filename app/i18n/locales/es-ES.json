@@ -2399,7 +2399,8 @@
     "communityOpenBrowser": "Abrir en el navegador",
     "monitorLoopbackBlocked": "La monitorización local no puede usar un cable virtual (CABLE Input) ni el dispositivo de salida de voz activo para evitar retroalimentación. Elige auriculares o altavoces.",
     "diagOpenCommunity": "Ir a la comunidad de Mirafuwa",
-    "diagCopyAndCommunity": "Si sigue fallando, pulsa «Copiar error completo» y publícalo en la comunidad de Mirafuwa dentro de la aplicación."
+    "diagCopyAndCommunity": "Si sigue fallando, pulsa «Copiar error completo» y publícalo en la comunidad de Mirafuwa dentro de la aplicación.",
+    "communityBack": "Atrás"
   },
   "extras": {
     "engineTitle": "Recursos del motor",

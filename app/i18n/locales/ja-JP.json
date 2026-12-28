@@ -2399,7 +2399,8 @@
     "communityOpenBrowser": "ブラウザで開く",
     "monitorLoopbackBlocked": "ローカルモニターに仮想ケーブル（CABLE Input）や現在の出力デバイスは選択できません（ハウリング防止）。ヘッドホンまたはスピーカーを選択してください。",
     "diagOpenCommunity": "アプリ内コミュニティで相談",
-    "diagCopyAndCommunity": "解決しない場合は「完全なエラーをコピー」をクリックし、アプリ内の「コミュニティ」に投稿してご相談ください。"
+    "diagCopyAndCommunity": "解決しない場合は「完全なエラーをコピー」をクリックし、アプリ内の「コミュニティ」に投稿してご相談ください。",
+    "communityBack": "戻る"
   },
   "extras": {
     "engineTitle": "エンジンリソース",

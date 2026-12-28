@@ -2399,7 +2399,8 @@
     "communityOpenBrowser": "브라우저에서 열기",
     "monitorLoopbackBlocked": "로컬 모니터링에는 가상 케이블(CABLE Input)이나 현재 음성 출력 장치를 선택할 수 없습니다(하울링 방지). 헤드폰이나 스피커를 선택하세요.",
     "diagOpenCommunity": "앱 내 커뮤니티 열기",
-    "diagCopyAndCommunity": "계속 실패하면 '전체 오류 복사'를 클릭한 뒤 앱 내 '커뮤니티'에 게시해 문의하세요."
+    "diagCopyAndCommunity": "계속 실패하면 '전체 오류 복사'를 클릭한 뒤 앱 내 '커뮤니티'에 게시해 문의하세요.",
+    "communityBack": "뒤로"
   },
   "extras": {
     "engineTitle": "엔진 리소스",

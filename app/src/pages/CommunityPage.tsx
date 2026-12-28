@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, memo } from "react";
-import { SearchBox, usePageActive } from "mirafuwa-ui";
+import { Icon, SearchBox, usePageActive } from "mirafuwa-ui";
 import { invoke } from "../lib/invoke";
 import { openExternal } from "../lib/external";
 import { Btn, PagePad } from "../components/ui";
@@ -266,6 +266,10 @@ function CommunityPageImpl({
     }
   };
 
+  const handleBack = () => {
+    void invoke("community_webview_back").catch(() => {});
+  };
+
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const q = searchQuery.trim();
@@ -291,9 +295,18 @@ function CommunityPageImpl({
           ]}
         />
         {tab === "community" ? (
-          <form onSubmit={handleSearchSubmit} className="min-w-0 flex-1 max-w-[360px]">
-            <SearchBox full value={searchQuery} onChange={setSearchQuery} />
-          </form>
+          <div className="flex items-center gap-2 min-w-0 flex-1 max-w-[400px]">
+            <Btn
+              ariaLabel={t("s.communityBack")}
+              className="shrink-0 px-2.5"
+              onClick={handleBack}
+            >
+              <Icon name="back" size={14} />
+            </Btn>
+            <form onSubmit={handleSearchSubmit} className="min-w-0 flex-1">
+              <SearchBox full value={searchQuery} onChange={setSearchQuery} />
+            </form>
+          </div>
         ) : null}
         <div className="flex items-center gap-2 shrink-0">
           <CommunityActions auth={auth} />

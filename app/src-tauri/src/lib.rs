@@ -4155,6 +4155,7 @@ pub fn run() {
             pretrained_remove,
             open_community_path,
             community_embed::community_webview_sync,
+            community_embed::community_webview_back,
             community_embed::community_bridge_installed_state,
             community_embed::community_bridge_install_work,
             community_embed::community_bridge_use_work,

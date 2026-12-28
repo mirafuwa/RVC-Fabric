@@ -488,6 +488,18 @@ pub async fn community_webview_sync(
     result.map_err(|error| crate::diagnostics::command_error("community_webview_sync", error))
 }
 
+#[tauri::command]
+pub async fn community_webview_back(
+    app: AppHandle,
+) -> Result<bool, crate::diagnostics::CommandError> {
+    if let Some(wv) = app.get_webview(COMMUNITY_WEBVIEW_LABEL) {
+        wv.eval("if (window.history.length > 1) window.history.back();")
+            .map_err(|e| crate::diagnostics::command_error("community_webview_back", e.to_string()))?;
+        return Ok(true);
+    }
+    Ok(false)
+}
+
 /// Emit a `mirafuwa:install-state` CustomEvent into the embedded `"community"` child webview.
 fn push_install_state(app: &AppHandle, state: &InstalledWorkState) {
     let Ok(payload) = serde_json::to_string(state) else {

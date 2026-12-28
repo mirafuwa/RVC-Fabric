@@ -2399,7 +2399,8 @@
     "communityOpenBrowser": "在瀏覽器開啟",
     "monitorLoopbackBlocked": "本機監聽不可選擇虛擬音效卡（CABLE Input）或目前變聲輸出裝置，否則會產生迴授嘯叫，請改選耳機或喇叭。",
     "diagOpenCommunity": "前往應用內社群回饋",
-    "diagCopyAndCommunity": "仍然無法完成時，請點擊「複製完整錯誤」，然後前往應用內「社群」發文回饋。"
+    "diagCopyAndCommunity": "仍然無法完成時，請點擊「複製完整錯誤」，然後前往應用內「社群」發文回饋。",
+    "communityBack": "返回"
   },
   "extras": {
     "engineTitle": "引擎資源",

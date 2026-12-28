@@ -2399,7 +2399,8 @@
     "communityOpenBrowser": "Open in browser",
     "monitorLoopbackBlocked": "Local monitoring cannot use a virtual cable (CABLE Input) or the active voice output device, as this causes an audio feedback loop. Choose headphones or speakers instead.",
     "diagOpenCommunity": "Open Mirafuwa Community",
-    "diagCopyAndCommunity": "If it still fails, click \"Copy full error\" and post it in the in-app Mirafuwa Community."
+    "diagCopyAndCommunity": "If it still fails, click \"Copy full error\" and post it in the in-app Mirafuwa Community.",
+    "communityBack": "Back"
   },
   "extras": {
     "engineTitle": "Engine resources",

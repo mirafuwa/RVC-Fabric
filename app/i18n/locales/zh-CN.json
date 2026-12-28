@@ -2405,7 +2405,8 @@
     "communityOpenBrowser": "在浏览器打开",
     "monitorLoopbackBlocked": "本地监听不能选择虚拟声卡（CABLE Input）或当前变声输出设备，否则会产生啸叫回环，请改选耳机或音箱。",
     "diagOpenCommunity": "前往应用内社区反馈",
-    "diagCopyAndCommunity": "仍然无法完成时，请点击「复制完整错误」，然后前往应用内「社区」发帖反馈。"
+    "diagCopyAndCommunity": "仍然无法完成时，请点击「复制完整错误」，然后前往应用内「社区」发帖反馈。",
+    "communityBack": "返回"
   },
   "extras": {
     "engineTitle": "引擎资源",

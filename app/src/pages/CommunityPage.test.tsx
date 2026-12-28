@@ -21,6 +21,17 @@ let mounted: Mounted | undefined;
 
 beforeEach(async () => {
   Object.assign(window, { __TAURI_INTERNALS__: {} });
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+    x: 0,
+    y: 64,
+    left: 0,
+    top: 64,
+    right: 1000,
+    bottom: 664,
+    width: 1000,
+    height: 600,
+    toJSON: () => ({}),
+  });
   await ensurePack("en-US");
   invoke.mockReset().mockImplementation(async (command: string) => {
     switch (command) {
@@ -69,6 +80,10 @@ it("switches cleanly between embedded Community and Download models tabs", async
     "community_webview_sync",
     expect.objectContaining({ visible: true }),
   );
+  const backBtn = mounted.container.querySelector<HTMLButtonElement>('button[aria-label="Back"]');
+  expect(backBtn).not.toBeNull();
+  await act(async () => backBtn!.click());
+  expect(invoke).toHaveBeenCalledWith("community_webview_back");
   expect(mounted.container.querySelector('[data-testid="extras-panel"]')).toBeNull();
 
   const tabs = [...mounted.container.querySelectorAll<HTMLElement>('[role="tab"]')];
