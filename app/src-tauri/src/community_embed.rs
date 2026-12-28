@@ -195,7 +195,11 @@ async fn resolve_hub_path() -> String {
         if !resp.status().is_success() {
             return None;
         }
-        let body: Value = resp.json().await.ok()?;
+        let body: Value = resp
+            .text()
+            .await
+            .ok()
+            .and_then(|t| serde_json::from_str(&t).ok())?;
         if let Some(path) = body
             .get("path")
             .or_else(|| body.pointer("/data/path"))
@@ -237,7 +241,11 @@ async fn request_sso_code(token: &str) -> Option<String> {
     if !resp.status().is_success() {
         return None;
     }
-    let body: Value = resp.json().await.ok()?;
+    let body: Value = resp
+        .text()
+        .await
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())?;
     body.get("code")
         .or_else(|| body.pointer("/data/code"))
         .and_then(Value::as_str)
