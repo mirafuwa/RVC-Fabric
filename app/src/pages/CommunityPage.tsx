@@ -180,25 +180,61 @@ function CommunityPageImpl({
   );
 
   useEffect(() => {
-    void syncWebview(shouldShowWebview, false);
-    if (!shouldShowWebview) return;
+    if (!shouldShowWebview) {
+      void syncWebview(false, false);
+      return;
+    }
     const el = slotRef.current;
     if (!el) return;
 
     let raf = 0;
+    let settleRaf = 0;
+    let settledOnce = false;
+
+    const isOnScreen = () => {
+      const r = el.getBoundingClientRect();
+      return r.width > 20 && r.height > 20 && Math.abs(r.left) < 2;
+    };
+
+    const syncWhenSettled = () => {
+      if (settleRaf) cancelAnimationFrame(settleRaf);
+      const tick = () => {
+        settleRaf = 0;
+        if (!isOnScreen()) {
+          // PageHost horizontal slide animation is still moving this pane into place.
+          settleRaf = requestAnimationFrame(tick);
+          return;
+        }
+        settledOnce = true;
+        void syncWebview(true, false);
+      };
+      if (isOnScreen()) {
+        settledOnce = true;
+        void syncWebview(true, false);
+      } else {
+        settleRaf = requestAnimationFrame(tick);
+      }
+    };
+
     const schedule = () => {
+      if (!settledOnce) {
+        syncWhenSettled();
+        return;
+      }
       if (raf) cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
         raf = 0;
-        void syncWebview(true, false);
+        if (isOnScreen()) void syncWebview(true, false);
       });
     };
 
+    syncWhenSettled();
     const ro = new ResizeObserver(schedule);
     ro.observe(el);
     window.addEventListener("resize", schedule);
     return () => {
       if (raf) cancelAnimationFrame(raf);
+      if (settleRaf) cancelAnimationFrame(settleRaf);
       ro.disconnect();
       window.removeEventListener("resize", schedule);
     };
