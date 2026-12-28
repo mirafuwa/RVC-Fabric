@@ -204,15 +204,29 @@ fn normalize_relative_path(raw: &str) -> String {
     }
 }
 
+fn cache_resolved_hub_path(slot: &mut Option<String>, resolved: &str) {
+    if resolved != "/" && resolved.starts_with('/') {
+        *slot = Some(resolved.to_string());
+    }
+}
+
+fn should_reresolve_hub(last_target_path: Option<&str>, force_reload: bool) -> bool {
+    match last_target_path {
+        None => true,
+        Some("/") => force_reload,
+        Some(_) => false,
+    }
+}
+
 /// Resolve the RVC Fabric hub work path via `GET {api}/site/works/resolve?source=github:mirafuwa/rvc-fabric`.
-/// Falls back cleanly to `/` if offline or unresolved.
+/// Falls back cleanly to `/` if offline or unresolved (without poisoning the cache).
 async fn resolve_hub_path() -> String {
     if let Some(cached) = runtime().lock().unwrap_or_else(|e| e.into_inner()).hub_path.clone() {
         return cached;
     }
     let resolved = async {
         let api = site_api_base_url().ok()?;
-        let client = async_http(5).ok()?;
+        let client = async_http(8).ok()?;
         for source in HUB_SOURCES {
             let mut url = api.join("/v1/community/site/works/resolve").ok()?;
             url.query_pairs_mut().append_pair("source", source);
@@ -254,7 +268,10 @@ async fn resolve_hub_path() -> String {
     .await
     .unwrap_or_else(|| "/".into());
 
-    runtime().lock().unwrap_or_else(|e| e.into_inner()).hub_path = Some(resolved.clone());
+    cache_resolved_hub_path(
+        &mut runtime().lock().unwrap_or_else(|e| e.into_inner()).hub_path,
+        &resolved,
+    );
     resolved
 }
 
@@ -365,6 +382,7 @@ pub async fn community_webview_sync(
             return Ok(json!({ "ok": true, "visible": false, "created": created }));
         }
 
+        let reload = force_reload.unwrap_or(false);
         let target_path = match path
             .as_deref()
             .map(str::trim)
@@ -377,9 +395,10 @@ pub async fn community_webview_sync(
                     .unwrap_or_else(|e| e.into_inner())
                     .last_target_path
                     .clone();
-                match cached {
-                    Some(p) => p,
-                    None => resolve_hub_path().await,
+                if should_reresolve_hub(cached.as_deref(), reload) {
+                    resolve_hub_path().await
+                } else {
+                    cached.unwrap_or_else(|| "/".into())
                 }
             }
         };
@@ -398,11 +417,10 @@ pub async fn community_webview_sync(
         if let Some(wv) = existing {
             let _ = wv.set_position(pos);
             let _ = wv.set_size(size);
-            let reload = force_reload.unwrap_or(false);
             let (path_changed, lang_changed) = {
                 let rt = runtime().lock().unwrap_or_else(|e| e.into_inner());
                 let p_chg =
-                    path.is_some() && rt.last_target_path.as_deref() != Some(target_path.as_str());
+                    (path.is_some() || reload) && rt.last_target_path.as_deref() != Some(target_path.as_str());
                 let l_chg = incoming_lang.is_some() && rt.last_lang != incoming_lang;
                 (p_chg, l_chg)
             };
@@ -1118,5 +1136,19 @@ mod tests {
         assert_eq!(draft["basedOn"][0]["workId"], 77);
         assert_eq!(draft["basedOn"][0]["title"], "Ov2 Super 48k");
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn fallback_root_is_never_cached_and_refresh_retries_resolution() {
+        let mut slot: Option<String> = None;
+        cache_resolved_hub_path(&mut slot, "/");
+        assert!(slot.is_none());
+        cache_resolved_hub_path(&mut slot, "/w/2?tab=related");
+        assert_eq!(slot.as_deref(), Some("/w/2?tab=related"));
+
+        assert!(should_reresolve_hub(None, false));
+        assert!(!should_reresolve_hub(Some("/"), false));
+        assert!(should_reresolve_hub(Some("/"), true));
+        assert!(!should_reresolve_hub(Some("/w/2?tab=related"), true));
     }
 }
