@@ -602,5 +602,62 @@ class TrainLogTailTests(unittest.TestCase):
             tail = tw.TrainLogTail(log, 200, 4, 5)
             self.assertEqual(tail._pos, 0)
 
+
+class PretrainedBaseModelTests(unittest.TestCase):
+    def test_resolve_custom_base_model_and_record_in_published_config(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            base_dir = root / "User_Data" / "pretrained" / "ov2-super"
+            base_dir.mkdir(parents=True)
+            (base_dir / "G.pth").write_bytes(b"g")
+            (base_dir / "D.pth").write_bytes(b"d")
+            (base_dir / "manifest.json").write_text(
+                json.dumps(
+                    {
+                        "schemaVersion": 1,
+                        "id": "ov2-super",
+                        "name": "Ov2 Super 40k",
+                        "sampleRate": "40k",
+                        "arch": "rvc-v2-hifigan",
+                        "f0": True,
+                        "gFile": "G.pth",
+                        "dFile": "D.pth",
+                        "gSha256": "a" * 64,
+                        "dSha256": "b" * 64,
+                        "mirafuwaWorkId": 99,
+                        "compatSpec": "rvc-v2-hifigan-40k",
+                    }
+                ),
+                encoding="utf-8",
+            )
+            weights = root / "assets" / "weights" / "demo.pth"
+            weights.parent.mkdir(parents=True)
+            weights.write_bytes(b"voice-weights")
+            req = tw.normalize(
+                {
+                    "exp": "demo",
+                    "sample_rate": "40k",
+                    "pretrained_id": "ov2-super",
+                }
+            )
+            pg, pd, meta = tw.resolve_pretrained(root, req)
+            self.assertEqual(pg, (base_dir / "G.pth").resolve())
+            self.assertEqual(pd, (base_dir / "D.pth").resolve())
+            self.assertEqual(meta["id"], "ov2-super")
+            self.assertEqual(meta["mirafuwa_work_id"], 99)
+            self.assertEqual(meta["g_sha256"], "a" * 64)
+
+            published = tw.publish_voice(root, req, weights, None)
+            self.assertIsNotNone(published)
+            cfg = json.loads(
+                (root / "User_Data" / "models" / "demo" / "config.json").read_text(
+                    encoding="utf-8"
+                )
+            )
+            self.assertEqual(cfg["base_model"]["id"], "ov2-super")
+            self.assertEqual(cfg["base_model"]["name"], "Ov2 Super 40k")
+            self.assertEqual(cfg["base_model"]["mirafuwa_work_id"], 99)
+            self.assertEqual(cfg["base_model"]["g_sha256"], "a" * 64)
+
 if __name__ == "__main__":
     unittest.main()

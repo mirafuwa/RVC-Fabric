@@ -1,0 +1,19 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "community",
+  "description": "Strict capability for the embedded Mirafuwa Community child webview (only the 5 host bridge commands).",
+  "local": false,
+  "webviews": [
+    "community"
+  ],
+  "remote": {
+    "urls": [
+      "https://www.mirafuwa.com/*",
+      "http://127.0.0.1:5190/*",
+      "http://localhost:5190/*"
+    ]
+  },
+  "permissions": [
+    "community-bridge"
+  ]
+}

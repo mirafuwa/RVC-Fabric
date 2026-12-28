@@ -24,16 +24,11 @@ import { DiagnosticsDialog, type DiagReport } from "../components/DiagnosticsDia
 import { FindingList, type Finding } from "../components/FindingList";
 import { StorageSection } from "../components/StorageSection";
 import { ApiSection } from "../components/ApiSection";
-import { ConsultDialog } from "../components/ConsultDialog";
 import { scheduleScrollToId, scrollPaneToId } from "../lib/scrollPane";
 import { Leave } from "../components/Presence";
 import { MobileSection } from "../components/MobileSection";
 import type { MobileController } from "../hooks/useMobile";
 import { joinClauses, listText } from "../lib/text";
-
-/** 「申请专业优化」的开关。服务还没开放，先藏起来；整条链路（录音 → 转换 →
- *  打包）都已经在，开放时把它改成 true 即可，不要删代码。 */
-const SHOW_CONSULT = false;
 
 type Props = {
   mobile?: MobileController;
@@ -80,8 +75,6 @@ export function MorePage({
 
   const [busyMsg, setBusyMsg] = useState("");
   const [diagOpen, setDiagOpen] = useState(false);
-  const [consultOpen, setConsultOpen] = useState(false);
-  const [consultDone, setConsultDone] = useState("");
   // 主显卡。放在「补全运行时」旁边：装完运行时之后才谈得上用哪块卡算，
   // 而这一整块讲的就是「这台机器拿什么在跑」。
   const [mainGpu, setMainGpu] = useState<number>(MAIN_GPU_AUTO);
@@ -194,8 +187,6 @@ export function MorePage({
         {
           withPerf: r.withPerf,
           report: {
-            nickname: r.nickname,
-            qq: r.qq,
             description: r.description,
             shots: r.shots,
           },
@@ -519,16 +510,6 @@ export function MorePage({
             desc={diagnosticOf(legacyMsg.webui) ? undefined : legacyMsg.webui || undefined}
             right={<Btn onClick={() => void openLegacy("webui")}>{t("s.65fc81e161")}</Btn>}
           />
-          {/* 「申请专业优化」暂时隐藏（服务还没开）。 */}
-          {SHOW_CONSULT ? (
-            <ListItem
-              title={t("s.dd41f552d6")}
-              desc={consultDone || t("s.db1fdebf6f")}
-              right={
-                <Btn onClick={() => setConsultOpen(true)}>{t("s.1a2edaedf8")}</Btn>
-              }
-            />
-          ) : null}
           <ListItem
             title={t("s.e327258774")}
             titleTip={t("s.5258b304cc")}
@@ -573,14 +554,6 @@ export function MorePage({
       <Leave>{qr ? (
         <QrDialog src={qr.src} label={qr.label} onClose={() => setQr(null)} />
       ) : null}</Leave>
-      <ConsultDialog
-        open={consultOpen}
-        onCancel={() => setConsultOpen(false)}
-        onDone={(path) => {
-          setConsultOpen(false);
-          setConsultDone(path);
-        }}
-      />
       <DiagnosticsDialog
         open={diagOpen}
         onCancel={() => setDiagOpen(false)}

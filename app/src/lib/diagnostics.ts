@@ -115,7 +115,10 @@ function inferCause(detail: string, feature: Feature): { cause: string; step?: s
 
 export function contentFor(value: unknown, feature: Feature = "other"): ErrorNoteContent {
   const diagnostic = diagnosticOf(value) ?? legacyDiagnostic(value, feature);
-  const resolve = (message: DiagnosticMessage) => t(message.key, message.params);
+  const resolve = (message: DiagnosticMessage) => {
+    const key = message.key === "diag.step.copyAndCommunity" ? "s.diagCopyAndCommunity" : message.key;
+    return t(key, message.params);
+  };
   const title = resolve(diagnostic.title);
   const explicitCause = diagnostic.cause && diagnostic.cause.key !== "diag.cause.unknown"
     ? resolve(diagnostic.cause)
@@ -154,7 +157,8 @@ export function actionsFor(diagnostic: Diagnostic, handlers: ActionHandlers): Er
     const run = handlers[action.id];
     // The shared component already renders the full-copy button.
     if (!run || action.id === "copy_error") return [];
-    return [{ label: t(`diag.action.${action.id}`), run: async () => { await run(action.params); } }];
+    const labelKey = action.id === "open_community" ? "s.diagOpenCommunity" : `diag.action.${action.id}`;
+    return [{ label: t(labelKey), run: async () => { await run(action.params); } }];
   });
 }
 

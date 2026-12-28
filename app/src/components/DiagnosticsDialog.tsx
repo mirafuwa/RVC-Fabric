@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "../lib/invoke";
-import { TextArea, TextInput } from "mirafuwa-ui";
+import { TextArea } from "mirafuwa-ui";
 import { Btn } from "./ui";
 import { Toggle } from "./controls";
 import { t } from "../i18n/t";
@@ -20,8 +20,6 @@ type DiagPreview = {
 };
 
 export type DiagReport = {
-  nickname: string;
-  qq: string;
   description: string;
   withPerf: boolean;
   /** 用户粘进来或选中的截图，出包时写进 shots/。 */
@@ -46,8 +44,6 @@ export function DiagnosticsDialog({
   onCancel: () => void;
   onSubmit: (r: DiagReport) => void;
 }) {
-  const [nickname, setNickname] = useState("");
-  const [qq, setQq] = useState("");
   const [description, setDescription] = useState("");
   const [withPerf, setWithPerf] = useState(false);
   const [findings, setFindings] = useState<Finding[] | null>(null);
@@ -56,12 +52,10 @@ export function DiagnosticsDialog({
   const [shotMsg, setShotMsg] = useState("");
   const [dragging, setDragging] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
-  const firstRef = useRef<HTMLInputElement | null>(null);
+  const firstRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
-    setNickname("");
-    setQq("");
     setDescription("");
     setWithPerf(false);
     setShots([]);
@@ -193,35 +187,10 @@ export function DiagnosticsDialog({
 
         <label className="block mb-3">
           <span className="block mb-1.5 text-[12.5px] text-[var(--ink-muted)]">
-            {t("s.diagNickname")}
-          </span>
-          <TextInput
-            ref={firstRef}
-            value={nickname}
-            onChange={setNickname}
-            maxLength={64}
-            placeholder={t("s.diagNicknameHint")}
-          />
-        </label>
-
-        <label className="block mb-3">
-          <span className="block mb-1.5 text-[12.5px] text-[var(--ink-muted)]">
-            {t("s.diagQq")}
-          </span>
-          <TextInput
-            value={qq}
-            onChange={setQq}
-            maxLength={32}
-            inputMode="numeric"
-            placeholder={t("s.diagQqHint")}
-          />
-        </label>
-
-        <label className="block mb-3">
-          <span className="block mb-1.5 text-[12.5px] text-[var(--ink-muted)]">
             {t("s.diagDesc")}
           </span>
           <TextArea
+            ref={firstRef}
             value={description}
             onChange={setDescription}
             maxLength={4000}
@@ -362,8 +331,6 @@ export function DiagnosticsDialog({
             primary
             onClick={() =>
               onSubmit({
-                nickname,
-                qq,
                 description,
                 withPerf,
                 shots: shots.map((sh) => ({ ext: sh.ext, data: sh.data })),

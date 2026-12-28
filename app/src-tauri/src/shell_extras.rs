@@ -1003,10 +1003,6 @@ fn delay_estimate(cfg: &serde_json::Map<String, Value>) -> Value {
 #[derive(Debug, Clone, Default, serde::Deserialize)]
 pub struct UserReport {
     #[serde(default)]
-    pub nickname: String,
-    #[serde(default)]
-    pub qq: String,
-    #[serde(default)]
     pub description: String,
     /// 用户随手粘进来的截图。一张图省下的来回，往往比整份日志还多 ——
     /// 「界面出错」这四个字加一张截图就知道是哪扇窗、哪个按钮。
@@ -1077,8 +1073,6 @@ impl UserReport {
             t.chars().take(max).collect::<String>() + "…"
         }
         json!({
-            "nickname": clip(&self.nickname, 64),
-            "qq": clip(&self.qq, 32),
             "description": clip(&self.description, 4000),
             // 图不进 report.json —— 它是给人读的，塞几兆 base64 进去就没法读了。
             // 只记一句「有几张」，图本身在 shots/ 下。
@@ -1087,10 +1081,7 @@ impl UserReport {
     }
 
     fn is_empty(&self) -> bool {
-        self.nickname.trim().is_empty()
-            && self.qq.trim().is_empty()
-            && self.description.trim().is_empty()
-            && self.shots.is_empty()
+        self.description.trim().is_empty() && self.shots.is_empty()
     }
 }
 
@@ -2001,8 +1992,6 @@ mod tests {
     #[test]
     fn the_report_json_records_how_many_shots_but_not_the_images() {
         let r = UserReport {
-            nickname: "柠檬酸".into(),
-            qq: "12345".into(),
             description: "无法使用".into(),
             shots: vec![
                 Shot {
@@ -2127,29 +2116,27 @@ mod tests {
     #[test]
     fn the_user_report_is_trimmed_and_capped() {
         let r = UserReport {
-            nickname: "  老王  ".into(),
-            qq: " 12345678 ".into(),
             description: "啊".repeat(5000),
             ..Default::default()
         };
         let v = r.sanitized();
-        assert_eq!(v["nickname"], json!("老王"));
-        assert_eq!(v["qq"], json!("12345678"));
+        assert!(v.get("nickname").is_none());
+        assert!(v.get("qq").is_none());
         // 4000 字 + 一个省略号，防手滑粘贴一整本小说把包撑大。
         assert_eq!(v["description"].as_str().unwrap().chars().count(), 4001);
     }
 
     #[test]
     fn an_untouched_form_counts_as_empty() {
-        // 三个都没填就不写 report.json，别在包里塞一个全空的文件。
+        // 都没填就不写 report.json，别在包里塞一个全空的文件。
         assert!(UserReport::default().is_empty());
         assert!(UserReport {
-            qq: "   ".into(),
+            description: "   ".into(),
             ..Default::default()
         }
         .is_empty());
         assert!(!UserReport {
-            qq: "42".into(),
+            description: "启动失败".into(),
             ..Default::default()
         }
         .is_empty());

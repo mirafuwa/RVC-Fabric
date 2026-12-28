@@ -398,6 +398,7 @@ mod tests {
                 save_every_weights: true,
                 resume: true,
                 output_dir: String::new(),
+                pretrained_id: None,
             },
             progress: Value::Null,
             error: String::new(),

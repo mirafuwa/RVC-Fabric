@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-community-bridge-diagnostics"
+description = "Enables the community_bridge_diagnostics command without any pre-configured scope."
+commands.allow = ["community_bridge_diagnostics"]
+
+[[permission]]
+identifier = "deny-community-bridge-diagnostics"
+description = "Denies the community_bridge_diagnostics command without any pre-configured scope."
+commands.deny = ["community_bridge_diagnostics"]

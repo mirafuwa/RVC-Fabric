@@ -4,13 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { invoke } from "../lib/invoke";
 import { listen } from "../lib/listen";
 import { Btn } from "./ui";
-import { QrDialog } from "./QrDialog";
 import { openHelpSection } from "../lib/helpNav";
 import { copyText } from "mirafuwa-ui";
-import qqGroup from "../assets/qq_group.jpg";
 import { t } from "../i18n/t";
 import { Modal } from "./Modal";
-import { Leave } from "./Presence";
 
 /**
  * 链路自检：把「听不到」从 dock 上的一句红字，变成一张逐项可核对的清单。
@@ -58,7 +55,6 @@ export function LinkCheckDialog({ onClose }: { onClose: () => void }) {
   const [micState, setMicState] = useState<MicState>("idle");
   const [micNote, setMicNote] = useState("");
   const [copied, setCopied] = useState(false);
-  const [qr, setQr] = useState(false);
   const micRunning = useRef(false);
 
   const load = async () => {
@@ -295,7 +291,8 @@ export function LinkCheckDialog({ onClose }: { onClose: () => void }) {
     await copyText(text);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1800);
-    setQr(true);
+    onClose();
+    void invoke("diagnostic_navigate", { destination: "community" }).catch(() => undefined);
   };
 
   const levelLabel = (l: Level) =>
@@ -405,9 +402,6 @@ export function LinkCheckDialog({ onClose }: { onClose: () => void }) {
           </div>
         </div>
       </div>
-      <Leave>{qr ? (
-        <QrDialog src={qqGroup} label={t("s.lcQrLabel")} onClose={() => setQr(false)} />
-      ) : null}</Leave>
     </Modal>
   );
 }

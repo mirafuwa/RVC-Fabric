@@ -268,6 +268,10 @@ pub fn models_dir(root: &Path) -> PathBuf {
     user_data(root).join("models")
 }
 
+pub fn pretrained_dir(root: &Path) -> PathBuf {
+    user_data(root).join("pretrained")
+}
+
 pub fn engine_weights(root: &Path) -> PathBuf {
     root.join("assets").join("weights")
 }

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-community-bridge-install-work"
+description = "Enables the community_bridge_install_work command without any pre-configured scope."
+commands.allow = ["community_bridge_install_work"]
+
+[[permission]]
+identifier = "deny-community-bridge-install-work"
+description = "Denies the community_bridge_install_work command without any pre-configured scope."
+commands.deny = ["community_bridge_install_work"]

@@ -73,7 +73,7 @@ type Kind = "rvc" | "dsp";
 
 export type ModelsPageProps = {
   /** 跳到社区页。社区音色在那里。 */
-  onOpenCommunityPage?: () => void;
+  onOpenCommunityPage?: (path?: string) => void;
   /** 从首页进来时直接停在 DSP 预设。 */
   focusKind?: Kind;
   /** 加一就再切一次 focusKind（连点首页入口也要生效）。 */
@@ -345,6 +345,24 @@ function ModelsPageImpl({
   }, [active, reload]);
 
   useEffect(() => {
+    if (!("__TAURI_INTERNALS__" in window)) return;
+    let disposed = false;
+    let un: (() => void) | undefined;
+    void listen("voices-changed", () => {
+      if (!disposed) void reload(true);
+    })
+      .then((fn) => {
+        if (disposed) dropListen(fn);
+        else un = fn;
+      })
+      .catch(() => {});
+    return () => {
+      disposed = true;
+      dropListen(un);
+    };
+  }, [reload]);
+
+  useEffect(() => {
     if (active) void reloadPanels(selected);
   }, [active, selected, reloadPanels]);
 
@@ -537,8 +555,26 @@ function ModelsPageImpl({
         }
       />
 
-      <ExportVoicePackages key={exportInstance} open={active && exportOpen} onClose={() => setExportOpen(false)}
-        voices={models.filter((model) => model.dir && !model.missing).map((model) => ({ id: model.dir, name: model.name }))} />
+      <ExportVoicePackages
+        key={exportInstance}
+        open={active && exportOpen}
+        onClose={() => setExportOpen(false)}
+        voices={models.filter((model) => model.dir && !model.missing).map((model) => ({ id: model.dir, name: model.name }))}
+        onPublishCollection={async (manifest) => {
+          try {
+            await invoke("community_stage_publish_draft", {
+              draft: {
+                kind: "collection",
+                manifestJson: manifest,
+                appliesTo: [{ title: "RVC Fabric" }],
+              },
+            });
+            onOpenCommunityPage?.("/w/new?fromHost=1");
+          } catch (e) {
+            setMsg(String(e));
+          }
+        }}
+      />
 
       <Block>
         <div className="flex items-center gap-3 flex-wrap mb-[18px]">
@@ -1013,6 +1049,15 @@ function ModelsPageImpl({
             setMenu(null);
             setCoverEdit(m);
           }}
+          onPublishToCommunity={async (m) => {
+            setMenu(null);
+            try {
+              await invoke("community_stage_voice_publish", { dir: m.dir });
+              onOpenCommunityPage?.("/w/new?fromHost=1");
+            } catch (e) {
+              setMsg(String(e));
+            }
+          }}
         />
       ) : null}</Leave>
 
@@ -1082,6 +1127,7 @@ function MoreMenu({
   onMessage,
   onPickAuthors,
   onEditCover,
+  onPublishToCommunity,
 }: {
   anchor: PopupAnchor;
   model: VoiceModel;
@@ -1092,9 +1138,14 @@ function MoreMenu({
   onPickAuthors: (authors: VoiceAuthor[]) => void;
   /** 打开封面裁剪对话框（仅本地音色有这一项）。 */
   onEditCover: (m: VoiceModel) => void;
+  onPublishToCommunity: (m: VoiceModel) => void | Promise<void>;
 }) {
   const items: { label: string; action: () => void; danger?: boolean }[] = [];
   if (model.source === "user_data" && model.dir) {
+    items.push({
+      label: t("s.publishToCommunity"),
+      action: () => void onPublishToCommunity(model),
+    });
     items.push({
       label: t("neptune.exportModel"),
       action: async () => {

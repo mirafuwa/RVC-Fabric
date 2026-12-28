@@ -218,17 +218,25 @@ impl VoiceState {
 /// matched by name. Never the voice device or a virtual cable.
 fn local_output(root: &Path, voice_device: &str) -> Option<String> {
     let config = crate::config::read(root);
+    let devices = output::devices().ok();
     let chosen = config
         .get("audio_preview_device_id")
         .and_then(|value| value.as_str())
-        .filter(|id| !id.is_empty() && *id != voice_device);
+        .filter(|id| !id.is_empty() && *id != voice_device)
+        .filter(|id| {
+            devices.as_ref().is_none_or(|list| {
+                list.iter()
+                    .find(|d| d.id == *id)
+                    .is_none_or(|d| !d.name.to_lowercase().contains("cable"))
+            })
+        });
     if let Some(id) = chosen {
         return Some(id.to_string());
     }
     let name = config
         .get("monitor_device")
         .and_then(|value| value.as_str())?;
-    let devices = output::devices().ok()?;
+    let devices = devices?;
     match_output_name(
         name,
         devices
@@ -236,6 +244,61 @@ fn local_output(root: &Path, voice_device: &str) -> Option<String> {
             .map(|device| (device.id.as_str(), device.name.as_str())),
         voice_device,
     )
+}
+
+/// Returns true if a proposed monitor device name would feed back into a virtual
+/// cable (`CABLE Input`, etc.) or duplicates the active voice output device.
+pub fn is_loopback_monitor_name(monitor_name: &str, voice_output_name: &str) -> bool {
+    let mon = monitor_name.trim().to_lowercase();
+    if mon.is_empty() {
+        return false;
+    }
+    if mon.contains("cable") {
+        return true;
+    }
+    let voice = voice_output_name.trim().to_lowercase();
+    if voice.is_empty() {
+        return false;
+    }
+    mon == voice
+        || (mon.chars().count() >= 20 && voice.starts_with(&mon))
+        || (voice.chars().count() >= 20 && mon.starts_with(&voice))
+}
+
+/// Loopback guard for `config_set`: refuse selecting `CABLE Input` or the active
+/// voice output device as local monitor / preview output.
+pub fn validate_monitor_patch(root: &Path, patch: &Map<String, serde_json::Value>) -> Result<(), String> {
+    let cfg = crate::config::read(root);
+    let voice_out = patch
+        .get("sg_output_device")
+        .and_then(serde_json::Value::as_str)
+        .or_else(|| cfg.get("sg_output_device").and_then(serde_json::Value::as_str))
+        .unwrap_or("");
+    if let Some(mon_name) = patch
+        .get("monitor_device")
+        .and_then(serde_json::Value::as_str)
+    {
+        if is_loopback_monitor_name(mon_name, voice_out) {
+            return Err(crate::i18n::t("s.monitorLoopbackBlocked"));
+        }
+    }
+    if let Some(preview_id) = patch
+        .get("audio_preview_device_id")
+        .and_then(serde_json::Value::as_str)
+        .filter(|id| !id.is_empty())
+    {
+        if voice_device(root).as_deref() == Some(preview_id) {
+            return Err(crate::i18n::t("s.monitorLoopbackBlocked"));
+        }
+        if let Ok(devices) = output::devices() {
+            if let Some(dev) = devices.iter().find(|d| d.id == preview_id) {
+                if is_loopback_monitor_name(&dev.name, voice_out) {
+                    return Err(crate::i18n::t("s.monitorLoopbackBlocked"));
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 /// A settings-page device name (PortAudio's naming) on the system list: the
@@ -1495,5 +1558,27 @@ mod tests {
         assert_eq!(set.volume, 0.35);
         assert_eq!(volume_settings(&root), set);
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn loopback_guard_blocks_virtual_cable_and_active_voice_output() {
+        assert!(is_loopback_monitor_name(
+            "CABLE Input (VB-Audio Virtual Cable)",
+            "CABLE Input (VB-Audio Virtual Cable)"
+        ));
+        assert!(is_loopback_monitor_name("CABLE Input", "Speakers"));
+        assert!(is_loopback_monitor_name(
+            "VoiceMeeter Virtual Input",
+            "VoiceMeeter Virtual Input"
+        ));
+        assert!(is_loopback_monitor_name(
+            "Speakers (Realtek High Definition Audio)",
+            "Speakers (Realtek High Definition"
+        ));
+        assert!(!is_loopback_monitor_name(
+            "Headphones (Realtek USB Audio)",
+            "CABLE Input (VB-Audio Virtual Cable)"
+        ));
+        assert!(!is_loopback_monitor_name("", "CABLE Input"));
     }
 }

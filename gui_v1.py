@@ -1895,173 +1895,23 @@ if __name__ == "__main__":
         def _open_monitor_stream(self) -> None:
             if getattr(self, "_mobile_endpoint", None):
                 return
-            """Play converted audio to a second device (headphones) for self-listen.
+            """Local self-monitoring is owned exclusively by the Rust audio_bus.
 
-            Uses callback + queue so the infer thread never blocks on stream.write,
-            and opens at the *device* default sample rate (resample if needed).
+            Legacy Python sounddevice.OutputStream monitoring is retired so the
+            worker never opens a competing local output stream.
             """
             self._close_monitor_stream()
             self._monitor_status = ""
             self._monitor_err_count = 0
             if not bool(getattr(self.gui_config, "monitor_enabled", False)):
                 return
-            if getattr(self, "_pcm_bridge_writer", None) is not None and getattr(
-                self, "_pcm_bridge_monitor", False
-            ):
+            if getattr(self, "_pcm_bridge_monitor", False):
                 self._monitor_status = "ok:shell"
                 return
-            name = str(getattr(self.gui_config, "monitor_device", "") or "").strip()
-            # Auto-fix virtual / empty monitor targets (common bug: Steam Speakers)
-            if (not name) or self._is_virtual_playback_name(name):
-                better = self._pick_better_monitor_device("")
-                if better and better != name:
-                    printt(
-                        "monitor device auto-fixed: %r -> %r",
-                        name or "(empty)",
-                        better,
-                    )
-                    name = better
-                    self.gui_config.monitor_device = better
-            if not name:
-                msg = "monitor enabled but no usable device"
-                printt(msg)
-                self._monitor_status = msg
-                return
-            main_out = str(getattr(self.gui_config, "sg_output_device", "") or "")
-            # Exact same endpoint only (avoid false skip on both starting with 扬声器)
-            if name == main_out:
-                msg = "monitor same as main output, skip: %s" % name
-                printt(msg)
-                self._monitor_status = msg
-                return
-            if main_out and "cable" in main_out.lower() and "cable" in name.lower():
-                msg = "monitor is also CABLE, skip: %s" % name
-                printt(msg)
-                self._monitor_status = msg
-                return
-
-            idx = self._resolve_output_device_index(name)
-            if idx is None:
-                # 配置名过期（扬声器↔耳机改名、设备拔了）时别直接放弃：
-                # 纯 DSP 输出常在 CABLE，听感全靠监听。
-                better = self._pick_better_monitor_device("")
-                if better and better != name:
-                    printt("monitor device fallback: %r -> %r", name, better)
-                    name = better
-                    self.gui_config.monitor_device = better
-                    idx = self._resolve_output_device_index(name)
-            if idx is None:
-                msg = "monitor device not found: %s" % name
-                printt(msg)
-                self._monitor_status = msg
-                return
-            try:
-                from collections import deque
-
-                info = sd.query_devices(idx)
-                ch = min(
-                    int(getattr(self.gui_config, "channels", 2) or 2),
-                    int(info.get("max_output_channels") or 2),
-                    2,
-                )
-                ch = max(1, ch)
-                # Prefer device native rate (stable). Fall back to VC rate.
-                dev_sr = int(float(info.get("default_samplerate") or 0) or 0)
-                vc_sr = int(getattr(self.gui_config, "samplerate", 0) or 0) or 48000
-                sr = dev_sr if dev_sr > 0 else vc_sr
-                # ~0.5s ring so short stalls don't underrun
-                block = max(256, int(sr * 0.02))
-                q = deque(maxlen=64)
-                self._monitor_q = q
-                self.monitor_channels = ch
-                self.monitor_sr = sr
-                self._monitor_src_sr = vc_sr
-
-                def _cb(outdata, frames, time_info, status):
-                    if status:
-                        pass
-                    need = frames
-                    pos = 0
-                    outdata.fill(0)
-                    while need > 0 and q:
-                        chunk = q[0]
-                        take = min(need, chunk.shape[0])
-                        outdata[pos : pos + take] = chunk[:take]
-                        if take < chunk.shape[0]:
-                            q[0] = chunk[take:]
-                        else:
-                            q.popleft()
-                        pos += take
-                        need -= take
-
-                stream = sd.OutputStream(
-                    device=idx,
-                    samplerate=sr,
-                    channels=ch,
-                    dtype=np.float32,
-                    latency="high",
-                    blocksize=block,
-                    callback=_cb,
-                )
-                stream.start()
-                self.monitor_stream = stream
-                self._monitor_status = "ok:%s" % name
-                printt(
-                    "monitor stream open: %s idx=%s ch=%s sr=%s (vc_sr=%s)",
-                    name,
-                    idx,
-                    ch,
-                    sr,
-                    vc_sr,
-                )
-            except Exception as e:
-                msg = "monitor open failed: %s" % e
-                printt(msg)
-                self._monitor_status = msg
-                self.monitor_stream = None
-                self._monitor_q = None
+            self._monitor_status = "ok:shell"
 
         def _write_monitor(self, outdata: np.ndarray) -> None:
-            q = getattr(self, "_monitor_q", None)
-            if q is None or outdata is None:
-                return
-            if getattr(self, "monitor_stream", None) is None:
-                return
-            try:
-                data = np.ascontiguousarray(outdata, dtype=np.float32)
-                if data.ndim == 1:
-                    data = data.reshape(-1, 1)
-                want = int(
-                    getattr(self, "monitor_channels", data.shape[1]) or data.shape[1]
-                )
-                if data.shape[1] != want:
-                    if want == 1:
-                        data = data.mean(axis=1, keepdims=True).astype(np.float32)
-                    elif data.shape[1] == 1:
-                        data = np.repeat(data, want, axis=1)
-                    else:
-                        data = data[:, :want].copy()
-                # Resample VC rate → monitor device rate when they differ
-                src_sr = int(getattr(self, "_monitor_src_sr", 0) or 0)
-                dst_sr = int(getattr(self, "monitor_sr", 0) or 0)
-                if src_sr > 0 and dst_sr > 0 and src_sr != dst_sr and data.shape[0] > 1:
-                    n_out = max(1, int(round(data.shape[0] * float(dst_sr) / src_sr)))
-                    x_old = np.linspace(0.0, 1.0, data.shape[0], endpoint=False)
-                    x_new = np.linspace(0.0, 1.0, n_out, endpoint=False)
-                    cols = [
-                        np.interp(x_new, x_old, data[:, c]).astype(np.float32)
-                        for c in range(data.shape[1])
-                    ]
-                    data = np.stack(cols, axis=1)
-                # Soft clip to avoid DAC harshness (cubic + ceiling)
-                data = soft_clip_np(data)
-                q.append(data)
-            except Exception as e:
-                self._monitor_err_count = int(
-                    getattr(self, "_monitor_err_count", 0) or 0
-                ) + 1
-                if self._monitor_err_count <= 3 or self._monitor_err_count % 50 == 0:
-                    printt("monitor write err (%s): %s", self._monitor_err_count, e)
+            return
 
         def stop_stream(self):
             """Always tear down audio I/O — even if flag_vc was cleared elsewhere.

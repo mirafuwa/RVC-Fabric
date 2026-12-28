@@ -1,8 +1,7 @@
 // @vitest-environment happy-dom
 /**
- * 新手引导开头的反馈须知：第一次打开引导先看它，停够几秒才能继续，看过就不再出现。
+ * 新手引导打开时直接进入第一步，不再由旧版 QQ 群反馈须知拦截。
  */
-import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mount, tick, type Mounted } from "../test/dom";
 
@@ -38,22 +37,11 @@ function guide() {
   );
 }
 
-function okButton(m: Mounted) {
-  return Array.from(m.container.ownerDocument.querySelectorAll("button")).find((b) =>
-    b.textContent?.startsWith(t("s.guide.notice.ok")),
-  );
-}
-
-describe("引导开头的反馈须知", () => {
-  let cfg: Record<string, unknown>;
+describe("SetupGuide", () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    cfg = {};
     tauri.invoke.mockReset();
-    tauri.invoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "config_get") return cfg;
-      return {};
-    });
+    tauri.invoke.mockImplementation(async () => ({}));
   });
 
   afterEach(() => {
@@ -61,30 +49,13 @@ describe("引导开头的反馈须知", () => {
     vi.useRealTimers();
   });
 
-  it("没看过：先显示须知，「我知道了」立即可点，点完记下并进入第一步", async () => {
+  it("opens directly to the first guide step without a QQ feedback gate", async () => {
     const m = mount(guide());
     mounts.push(m);
     await tick();
     await tick();
     const doc = m.container.ownerDocument;
-    expect(doc.body.textContent).toContain(t("s.guide.notice.title"));
-    expect(doc.body.textContent).not.toContain(t("s.guide.cable.title"));
-    const ok = okButton(m);
-    expect(ok?.disabled).toBe(false);
-    act(() => ok!.click());
-    await tick();
-    expect(tauri.invoke).toHaveBeenCalledWith("config_set", { patch: { feedback_notice_done: true } });
-    expect(doc.body.textContent).toContain(t("s.guide.cable.title"));
-  });
-
-  it("看过了：直接进入步骤", async () => {
-    cfg = { feedback_notice_done: true };
-    const m = mount(guide());
-    mounts.push(m);
-    await tick();
-    await tick();
-    const doc = m.container.ownerDocument;
-    expect(doc.body.textContent).not.toContain(t("s.guide.notice.title"));
+    expect(doc.body.textContent).toContain(t("s.guide.title"));
     expect(doc.body.textContent).toContain(t("s.guide.cable.title"));
   });
 });

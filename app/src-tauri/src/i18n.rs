@@ -764,7 +764,8 @@ mod tests {
         assert!(s.contains('3'), "got {s}");
         assert!(!s.contains("{v0}"), "got {s}");
         let help = t("s.dlFailedHelp");
-        assert!(help.contains("1077458748"), "got {help}");
+        assert!(!help.contains("1077458748"), "got {help}");
+        assert!(help.contains("社区"), "got {help}");
         assert!(t("s.dlGaveUp").contains("{v0}") || te("s.dlGaveUp", &5).contains("5"));
     }
 

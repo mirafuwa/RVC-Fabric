@@ -100,7 +100,7 @@ export function allLinks(): LinkEntry[] {
   ];
 }
 
-/** 邀请关注时给的四个去处：三大社媒 + GitHub。CNB 是发制品的，不放在这里。 */
+/** 邀请关注时给的去处：社媒（不含 QQ 闲聊群）+ GitHub。 */
 export function followLinks(): LinkEntry[] {
-  return [...socialLinks(), repoLinks()[0]];
+  return [...socialLinks().filter((l) => !l.qr), repoLinks()[0]];
 }

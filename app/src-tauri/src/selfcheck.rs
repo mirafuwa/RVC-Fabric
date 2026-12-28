@@ -294,12 +294,17 @@ fn pretrained(root: &Path) -> Vec<Finding> {
     let Some(list) = st.get("pretrained").and_then(|v| v.as_array()) else {
         return Vec::new();
     };
+    let custom_srs: std::collections::HashSet<String> = crate::pretrained::list_manifests(root)
+        .into_iter()
+        .map(|(m, _, _, _)| m.sample_rate)
+        .collect();
     let missing: Vec<String> = list
         .iter()
         .filter(|e| e.get("ready").and_then(|v| v.as_bool()) == Some(false))
         .filter_map(|e| {
             e.get("sample_rate")
                 .and_then(|v| v.as_str())
+                .filter(|sr| !custom_srs.contains(*sr))
                 .map(String::from)
         })
         .collect();

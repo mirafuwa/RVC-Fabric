@@ -26,6 +26,14 @@ import {
 import { useI18n } from "../i18n";
 import { Modal } from "./Modal";
 import { joinClauses } from "../lib/text";
+import { listen } from "../lib/listen";
+import { dropListen } from "../lib/tauriListen";
+import {
+  importPretrainedInteractive,
+  listPretrained,
+  removePretrained,
+  type CustomPretrained,
+} from "../lib/pretrained";
 
 export type ExtraGroup = "train" | "separate" | "realtime" | "other";
 
@@ -130,6 +138,8 @@ export function ExtrasPanel({
   const cancellingIds = new Set(jobs.jobs.filter((job) => job.phase === "cancelling").map((job) => job.id));
   const coreCancelling = cancellingIds.has("core");
   const [list, setList] = useState<List | null>(null);
+  const [customPretrained, setCustomPretrained] = useState<CustomPretrained[]>([]);
+  const [importingCustom, setImportingCustom] = useState(false);
   const [assets, setAssets] = useState<AssetsStatus | null>(null);
   const [msg, setMsg] = useState("");
   const [removeKey, setRemoveKey] = useState("");
@@ -146,17 +156,37 @@ export function ExtrasPanel({
   const load = async () => {
     setMsg("");
     try {
-      const [a, l] = await Promise.all([
+      const [a, l, pre] = await Promise.all([
         getAssetsStatus(),
         invoke<List>("extra_list"),
+        listPretrained(),
       ]);
       setAssets(a);
       setList(l);
+      setCustomPretrained(pre.items);
     } catch (e) {
       setList({ available: false, items: [] });
       setMsg(String(e));
     }
   };
+
+  useEffect(() => {
+    if (!("__TAURI_INTERNALS__" in window)) return;
+    let disposed = false;
+    let un: (() => void) | undefined;
+    void listen("pretrained-changed", () => {
+      if (!disposed) void load();
+    })
+      .then((fn) => {
+        if (disposed) dropListen(fn);
+        else un = fn;
+      })
+      .catch(() => {});
+    return () => {
+      disposed = true;
+      dropListen(un);
+    };
+  }, []);
 
   useEffect(() => {
     setList(null);
@@ -230,6 +260,44 @@ export function ExtrasPanel({
     }
   };
 
+  const importCustomBase = async () => {
+    if (importingCustom || removeKey) return;
+    setImportingCustom(true);
+    setMsg("");
+    try {
+      const imported = await importPretrainedInteractive();
+      if (!imported) return;
+      await load();
+      setMsg(t("s.pretrainedImportDone", { v0: imported.name, v1: imported.sampleRate }));
+    } catch (e) {
+      setMsg(String(e));
+    } finally {
+      setImportingCustom(false);
+    }
+  };
+
+  const removeCustomBase = async (item: CustomPretrained) => {
+    if (removeKey || importingCustom) return;
+    const sizeText = mb(item.sizeBytes || 0);
+    const ok = await askConfirm(
+      sizeText
+        ? t("s.extraRemoveConfirm", { v0: item.name, v1: sizeText })
+        : t("s.extraRemoveConfirmNoSize", { v0: item.name }),
+    );
+    if (!ok) return;
+    setRemoveKey(`custom:${item.id}`);
+    setMsg("");
+    try {
+      const r = await removePretrained(item.id);
+      await load();
+      setMsg(t("s.extraRemoveDone", { v0: mb(r?.freed_bytes || 0) || "0 MB" }));
+    } catch (e) {
+      setMsg(String(e));
+    } finally {
+      setRemoveKey("");
+    }
+  };
+
   const downloading = Object.keys(busyKeys);
   const corePct =
     coreProg?.percent != null
@@ -259,19 +327,29 @@ export function ExtrasPanel({
           {title ? (
             <h3 className="m-0 text-[16px] font-semibold">{title}</h3>
           ) : null}
-          <SegmentControl<Category>
-            className={title ? "" : "ml-auto"}
-            value={category}
-            onChange={(v) => {
-              setCategory(v);
-              setPage(0);
-            }}
-            options={[
-              { id: "separate", label: t("s.8fd038283b") },
-              { id: "train", label: t("s.ba65bd5595") },
-              ...(hasRealtime ? [{ id: "realtime" as const, label: t("extras.catRealtime") }] : []),
-            ]}
-          />
+          <div className={`flex flex-wrap items-center gap-2 ${title ? "" : "ml-auto"}`}>
+            {category === "train" ? (
+              <Btn
+                busy={importingCustom}
+                disabled={importingCustom || !!removeKey}
+                onClick={() => void importCustomBase()}
+              >
+                {t("s.extrasImportPretrained")}
+              </Btn>
+            ) : null}
+            <SegmentControl<Category>
+              value={category}
+              onChange={(v) => {
+                setCategory(v);
+                setPage(0);
+              }}
+              options={[
+                { id: "separate", label: t("s.8fd038283b") },
+                { id: "train", label: t("s.ba65bd5595") },
+                ...(hasRealtime ? [{ id: "realtime" as const, label: t("extras.catRealtime") }] : []),
+              ]}
+            />
+          </div>
         </div>
         <p className="m-0 mb-3 text-[12.5px] text-[var(--ink-muted)] leading-snug">
           <Roll value={categoryBlurb(category)} />
@@ -348,7 +426,7 @@ export function ExtrasPanel({
             <div className="min-h-[200px] flex items-center">
               <p className="m-0 py-4 text-[13px] text-[var(--meta)]">{t("s.cd178d24a2")}</p>
             </div>
-          ) : filtered.length === 0 ? (
+          ) : filtered.length === 0 && !(category === "train" && customPretrained.length > 0) ? (
             <div className="min-h-[200px] flex items-center">
               <p className="m-0 py-4 text-[13px] text-[var(--ink-muted)]">{emptyHint}</p>
             </div>
@@ -367,6 +445,27 @@ export function ExtrasPanel({
                     onRemove={remove}
                   />
                 ))}
+                {category === "train" && customPretrained.length > 0
+                  ? customPretrained.map((cp) => (
+                      <ResourceDownloadRow
+                        key={`custom:${cp.id}`}
+                        title={cp.name}
+                        description={joinClauses([
+                          cp.sampleRate,
+                          cp.author,
+                          cp.version,
+                          cp.compatSpec || cp.arch,
+                        ])}
+                        detail={mb(cp.sizeBytes || 0)}
+                        installed
+                        downloading={false}
+                        removing={removeKey === `custom:${cp.id}`}
+                        disabled={!!removeKey}
+                        onDownload={() => {}}
+                        onRemove={() => void removeCustomBase(cp)}
+                      />
+                    ))
+                  : null}
               </div>
             </div>
           )}

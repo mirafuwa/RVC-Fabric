@@ -31,7 +31,7 @@ fabric-diagnostics = { path = "../../../fabric-diagnostics" }
 mirafuwa-app-protocol = { path = "../../../trm-app-protocol", features = ["lan", "lan-tls"] }
 fabric-audio = { path = "../audio-core" }
 rtrb = "=0.4.0"
-tauri = { version = "2", features = ["protocol-asset", "tray-icon", "image-png"] }
+tauri = { version = "2", features = ["protocol-asset", "tray-icon", "image-png", "unstable"] }
 tauri-plugin-opener = "2"
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-updater = "2"

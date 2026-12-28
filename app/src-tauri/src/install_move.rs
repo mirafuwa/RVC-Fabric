@@ -414,6 +414,13 @@ mod tests {
             &old.join("User_Data").join("runtimes").join("x.json"),
             &format!("{:?}", o),
         );
+        put(
+            &old.join("User_Data")
+                .join("pretrained")
+                .join("ov2-super")
+                .join("manifest.json"),
+            r#"{"schemaVersion":1,"id":"ov2-super"}"#,
+        );
         put(&old.join("assets").join("rmvpe").join("rmvpe.pt"), "w");
         put(&old.join("ffmpeg.exe"), "f");
         put(&old.join("rvc-fabric.exe"), "program");
@@ -439,6 +446,12 @@ mod tests {
             bom.contains(&serde_json::to_string(&clean(&new)).unwrap()),
             "{bom}"
         );
+        assert!(new
+            .join("User_Data")
+            .join("pretrained")
+            .join("ov2-super")
+            .join("manifest.json")
+            .is_file());
         assert!(new.join("assets").join("rmvpe").join("rmvpe.pt").is_file());
         assert!(new.join("ffmpeg.exe").is_file());
         assert!(!old.join("User_Data").exists());

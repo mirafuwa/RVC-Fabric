@@ -1,451 +1,243 @@
-import { useEffect, useRef, useState, memo, type ReactNode } from "react";
-import { Block, Btn, Group, PageHead, PagePad } from "../components/ui";
-import { useErrorNoticeEffect } from "../components/ErrorNote";
-import { Pane, Panes, useNotify, usePageActive, usePaged, usePaneOn } from "mirafuwa-ui";
+import { useCallback, useEffect, useRef, useState, memo } from "react";
+import { usePageActive } from "mirafuwa-ui";
+import { invoke } from "../lib/invoke";
+import { openExternal } from "../lib/external";
+import { Btn, PagePad } from "../components/ui";
 import { CommunityActions, useCommunityAccount } from "../components/CommunityActions";
-import { CommunityBatchPublisher } from "../components/CommunityBatchPublisher";
-import { CommunityAuthorModels } from "../components/CommunityModelList";
-import { CommunityPublisher } from "../components/CommunityPublisher";
-import { CommunityModelDetail } from "../components/CommunityModelDetail";
-import { CommunitySubmissionDetail } from "../components/CommunitySubmissionDetail";
-import { CommunitySubmissions } from "../components/CommunitySubmissions";
-import { CommunityReview } from "../components/review/CommunityReview";
-import { diagnosticOf, errorSummary } from "../lib/diagnostics";
-import { editListingDraft, loadDrafts, newDraft, newVersionDraft, publication, publicationError, storeDrafts, type CatalogModel, type Draft, type ModelDetail, type PublishedVersion, type Submission } from "../lib/communityPublication";
-import { StoreSection } from "../components/StoreSection";
-import { Pager } from "../components/Pager";
-import { CatalogTransition } from "../components/CatalogTransition";
 import { ExtrasPanel, type ExtrasFilter } from "../components/ExtrasDialog";
 import { SegmentControl } from "../components/SegmentControl";
-import { AnnouncementRow } from "../components/Announcements";
-import { t } from "../i18n/t";
-import { formatDate, type ChangelogEntry, type ChangelogFeed } from "../lib/changelog";
-import type { Announcement } from "../lib/announcements";
-import { formatLocalizedList } from "../lib/voiceDisplay";
 import { useI18n } from "../i18n";
 
-/** 更新日志与公告二级页每页几条。够看又不至于把滚动条拉成一条线。 */
-const PER_PAGE = 5;
-
-/** The list beside the release notes: release notes or announcements. */
-type UpdatesTab = "changelog" | "announcements";
-const UPDATES_TABS: readonly UpdatesTab[] = ["changelog", "announcements"];
+type CommunityTab = "community" | "downloads";
 
 type CommunityProps = {
-  changelog: ChangelogFeed;
   loading?: boolean;
-  announcements: Announcement[];
-  announcementsLoaded: boolean;
   onReload?: () => void;
   downloadReason?: string;
   extrasFilter?: ExtrasFilter;
   scrollToDownloads?: number;
+  /** Optional relative path inside Mirafuwa-Web (e.g. "/w/new?fromHost=1"). */
+  targetPath?: string | null;
+  targetPathNonce?: number;
+  /** True whenever any host modal/dialog/overlay is open, so the native child webview hides immediately. */
+  overlayOpen?: boolean;
 };
 
-const communityPages = ["catalog", "updates", "author", "submissions", "submission", "model", "publish", "batch", "review"] as const;
-type CommunityPage = (typeof communityPages)[number];
-type ModelOrigin = "catalog" | "author" | "submissions" | "review";
+const COMMUNITY_FALLBACK_URL = "https://www.mirafuwa.com/";
 
-type OpenModel = {
-  id: string;
-  title: string;
-  versionId?: string;
-  from: ModelOrigin;
-  navigationId: number;
-  management?: { account: string | null; owner: true | string };
-};
-
-function CommunityPageImpl(props: CommunityProps) {
-  const auth = useCommunityAccount();
-  const { t } = useI18n();
-  const { tip } = useNotify();
-  const [page, setPage] = useState<CommunityPage>("catalog");
-  const [updatesTab, setUpdatesTab] = useState<UpdatesTab>("changelog");
-  const [editor, setEditor] = useState<Draft>();
-  const [author, setAuthor] = useState("");
-  const [authorReturn, setAuthorReturn] = useState<"catalog" | "model" | "submissions">("catalog");
-  const [model, setModel] = useState<OpenModel>();
-  const [submission, setSubmission] = useState<Submission>();
-  const [editorBack, setEditorBack] = useState<ModelOrigin | "model" | "submission">("catalog");
-  const revisionRequest = useRef(0);
-  const [batchEntry, setBatchEntry] = useState<{ source?: string; back: "publish" | "submissions" }>({ back: "publish" });
-  const [drafts, setDrafts] = useState(loadDrafts);
-  const currentDrafts = useRef(drafts);
-  const [recent, setRecent] = useState<Submission>();
-  const [request, setRequest] = useState(props.scrollToDownloads);
-  if (request !== props.scrollToDownloads) {
-    setRequest(props.scrollToDownloads);
-    if (props.scrollToDownloads) setPage("catalog");
-  }
-
-  function persist(update: (previous: Draft[]) => Draft[]) {
-    try {
-      const next = update(currentDrafts.current);
-      storeDrafts(next);
-      currentDrafts.current = next;
-      setDrafts(next);
-      return true;
-    } catch {
-      tip(t("publication.saveFailed"));
-      return false;
-    }
-  }
-
-  function save(draft: Draft) {
-    return persist((previous) => [{ ...draft, updatedAt: new Date().toISOString() }, ...previous.filter((item) => item.id !== draft.id)]);
-  }
-
-  function openEditor(draft = newDraft(), back: typeof editorBack = "catalog") {
-    ++revisionRequest.current;
-    setEditor(draft);
-    setEditorBack(back);
-    setPage("publish");
-  }
-
-  function openAuthor(id: string, back: typeof authorReturn = "catalog") {
-    ++revisionRequest.current;
-    setAuthor(id);
-    setAuthorReturn(back);
-    setPage("author");
-  }
-
-  const ownAuthorId = auth.account?.signedIn ? auth.account.authorId : null;
-  const ownAuthorName = ownAuthorId && ownAuthorId === author ? auth.account?.displayName : undefined;
-
-  function openModel(id: string, title: string, from: ModelOrigin, versionId?: string, owner?: true | string) {
-    const navigationId = ++revisionRequest.current;
-    const management = owner && auth.account?.signedIn ? { account: auth.account.email, owner } : undefined;
-    setModel({ id, title, versionId, from, navigationId, management });
-    setPage("model");
-  }
-
-  function editVersion(asset: ModelDetail["asset"], version: PublishedVersion, back: "submissions" | "model", metadataOnly = false) {
-    const draft = metadataOnly ? editListingDraft(asset, version) : newVersionDraft(asset, version);
-    if (draft) openEditor(draft, back);
-    else tip(t("publication.noFiles"));
-  }
-
-  async function readCurrentVersion(item: CatalogModel, metadataOnly = false) {
-    const request = ++revisionRequest.current;
-    try {
-      const result = await publication<{ asset: ModelDetail["asset"]; version: PublishedVersion }>({
-        action: "version", id: item.id, versionId: item.compatibleVersion.id,
-      });
-      if (request === revisionRequest.current) editVersion(result.asset, result.version, "submissions", metadataOnly);
-    } catch (error) {
-      if (request === revisionRequest.current) {
-        const msg = publicationError(error, "list");
-        tip(diagnosticOf(msg) ? errorSummary(msg, "store") : msg);
-      }
-    }
-  }
-
-  function leaveEditor(draft: Draft, next: typeof editorBack) {
-    const hasContent = draft.url || draft.title || draft.description || draft.originalAuthor || draft.cover || draft.updatedAt;
-    if (draft === editor || !hasContent || save(draft)) setPage(next);
-  }
-
-  return (
-    <Panes value={page} order={communityPages} transition="slide" keepScroll>
-      <Pane id="catalog">
-        <Catalog
-          {...props}
-          onReload={() => { props.onReload?.(); auth.refreshPermissions(); }}
-          actions={<CommunityActions auth={auth} onPublish={() => openEditor()} onSubmissions={() => setPage("submissions")}
-            onReview={() => setPage("review")}
-            onAuthor={() => { if (ownAuthorId) openAuthor(ownAuthorId); }} />}
-          onAuthor={openAuthor}
-          onOpenModel={(id, title, versionId) => openModel(id, title, "catalog", versionId)}
-          updatesTab={updatesTab}
-          onUpdatesTab={setUpdatesTab}
-          onAllUpdates={() => setPage("updates")}
-        />
-      </Pane>
-      <Pane id="updates">
-        <UpdatesPage changelog={props.changelog.changelog} announcements={props.announcements} announcementsLoaded={props.announcementsLoaded}
-          tab={updatesTab} onTab={setUpdatesTab} onBack={() => setPage("catalog")} />
-      </Pane>
-      <Pane id="publish">
-        {editor && (
-          <CommunityPublisher
-            key={editor.id}
-            initial={editor}
-            auth={auth}
-            onBack={(draft) => leaveEditor(draft, editorBack)}
-            onSave={save}
-            onMySubmissions={(draft) => leaveEditor(draft, "submissions")}
-            onBatch={(draft) => {
-              if (!(draft.url || draft.title || draft.updatedAt) || save(draft)) {
-                setBatchEntry({ source: draft.url, back: "publish" });
-                setPage("batch");
-              }
-            }}
-            onSubmitted={(draft, submission) => {
-              persist((previous) => previous.filter((item) => item.id !== draft.id));
-              setRecent(submission);
-              setPage((current) => current === "publish" ? "submissions" : current);
-            }}
-          />
-        )}
-      </Pane>
-      <Pane id="batch">
-        {page === "batch" && <CommunityBatchPublisher auth={auth} sourceLink={batchEntry.source} onBack={() => setPage(batchEntry.back)}
-          onSubmitted={(submission) => { setRecent(submission); setPage("submissions"); }} />}
-      </Pane>
-      <Pane id="author">
-        {author && <PagePad width="wide">
-          <CommunityAuthorModels key={author} author={author} own={author === ownAuthorId} ownName={ownAuthorName}
-            ownAvatar={author === ownAuthorId && auth.permissions ? auth.permissions.avatarUrl ?? null : undefined}
-            onBack={() => setPage(authorReturn)}
-            onView={(item) => {
-              if (authorReturn === "model" && model?.id === item.id) setPage("model");
-              else openModel(item.id, item.title, "author", item.compatibleVersion.id);
-            }} />
-        </PagePad>}
-      </Pane>
-      <Pane id="model">
-        {model && <CommunityModelDetail key={model.navigationId} id={model.id} title={model.title}
-          versionId={model.versionId}
-          account={auth.account?.signedIn ? auth.account.authorId : undefined}
-          owner={auth.account?.signedIn && model.management?.account === auth.account.email ? model.management?.owner : undefined}
-          onBack={() => setPage(model.from)}
-          onAuthor={(id) => {
-            if (model.from === "author" && author === id) setPage("author");
-            else openAuthor(id, model.from === "author" ? "catalog" : "model");
-          }}
-          onNewVersion={(detail, version) => editVersion(detail.asset, version, "model")}
-          onEditListing={(detail, version) => editVersion(detail.asset, version, "model", true)} />}
-      </Pane>
-      <Pane id="review">
-        {auth.permissions && (auth.permissions.reviewer || auth.permissions.announcer) && <CommunityReview
-          permissions={auth.permissions} onBack={() => setPage("catalog")} onAnnouncementsChanged={props.onReload}
-          onOpenModel={(id, title) => openModel(id, title, "review")} />}
-      </Pane>
-      <Pane id="submission">
-        {submission && <CommunitySubmissionDetail key={submission.id} submission={submission}
-          onBack={() => setPage("submissions")} onEdit={() => openEditor(newDraft(submission), "submission")} />}
-      </Pane>
-      <Pane id="submissions">
-        <CommunitySubmissions
-          auth={auth}
-          drafts={drafts}
-          recent={recent}
-          onAuthor={ownAuthorId ? () => openAuthor(ownAuthorId, "submissions") : undefined}
-          onBack={() => { ++revisionRequest.current; setPage("catalog"); }}
-          onNew={() => openEditor(newDraft(), "submissions")}
-          onBatch={() => { ++revisionRequest.current; setBatchEntry({ back: "submissions" }); setPage("batch"); }}
-          onEdit={(draft) => openEditor(draft, "submissions")}
-          onRemove={(id) => persist((previous) => previous.filter((item) => item.id !== id))}
-          onRevise={(previous) => openEditor(newDraft(previous), "submissions")}
-          onView={(item) => { ++revisionRequest.current; setSubmission(item); setPage("submission"); }}
-          onViewModel={(item) => {
-            if (item.assetId) openModel(item.assetId, item.asset.title, "submissions", undefined, item.publisherId);
-          }}
-          onManage={(item, action) => void readCurrentVersion(item, action === "listing")}
-          onOpenPublished={(item) => openModel(item.id, item.title, "submissions", item.compatibleVersion.id, true)}
-        />
-      </Pane>
-    </Panes>
+function hasVisibleHostDialog(): boolean {
+  const nodes = document.querySelectorAll<HTMLElement>(
+    '[role="dialog"], [role="alertdialog"], [aria-modal="true"], [role="menu"]',
   );
+  for (const el of nodes) {
+    if (el.hasAttribute("inert") || el.hidden) continue;
+    const style = window.getComputedStyle(el);
+    if (style.display === "none" || style.visibility === "hidden" || style.opacity === "0") continue;
+    const rect = el.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) return true;
+  }
+  return false;
 }
 
-function Catalog({ changelog: changelogFeed, loading = false, announcements, announcementsLoaded, onReload, downloadReason = "", extrasFilter = "all", scrollToDownloads = 0, actions, updatesTab, onUpdatesTab, onAllUpdates, onAuthor, onOpenModel }: CommunityProps & {
-  actions: ReactNode;
-  updatesTab: UpdatesTab;
-  onUpdatesTab: (tab: UpdatesTab) => void;
-  onAllUpdates: () => void;
-  onAuthor: (id: string) => void;
-  onOpenModel: (id: string, title: string, versionId?: string) => void;
-}) {
-  useI18n();
-  const paneActive = usePaneOn();
+function CommunityPageImpl({
+  loading = false,
+  onReload,
+  downloadReason = "",
+  extrasFilter = "all",
+  scrollToDownloads = 0,
+  targetPath = null,
+  targetPathNonce = 0,
+  overlayOpen = false,
+}: CommunityProps) {
+  const { t } = useI18n();
   const pageActive = usePageActive();
-  const active = paneActive && pageActive;
-  // 加一就是「再拉一次音色清单」。父组件不需要拿到 StoreSection 的方法。
-  const [reloadToken, setReloadToken] = useState(0);
-  // 从别处跳过来找「下载模型」的：这一页很长，不滚过去等于没跳。
-  const extrasRef = useRef<HTMLDivElement>(null);
-  const lastScroll = useRef(0);
-  useEffect(() => {
-    if (!active || !scrollToDownloads || lastScroll.current === scrollToDownloads) return;
-    const frame = requestAnimationFrame(() => {
-      lastScroll.current = scrollToDownloads;
-      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      extrasRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [active, scrollToDownloads]);
+  const [tab, setTab] = useState<CommunityTab>(() => (scrollToDownloads > 0 ? "downloads" : "community"));
+  const [embedError, setEmbedError] = useState("");
+  const [domModalOpen, setDomModalOpen] = useState(false);
+  const [reloadNonce, setReloadNonce] = useState(0);
+  const slotRef = useRef<HTMLDivElement | null>(null);
+  const prevScrollReq = useRef(scrollToDownloads);
+  const prevPathNonce = useRef(targetPathNonce);
+  const pendingForceReload = useRef(false);
+  const pendingPath = useRef<string | null>(targetPath);
 
-  const changelog = changelogFeed.changelog;
-  const feedError = changelogFeed.errors.length ? formatLocalizedList(changelogFeed.errors) : "";
-  useErrorNoticeEffect(feedError, {
-    key: "changelog-feed",
-    feature: "store",
-    active,
-    extraAction: onReload ? {
-      label: t("s.38108eaa1d"),
-      run: () => {
-        onReload();
-        setReloadToken((n) => n + 1);
-      },
-    } : null,
+  const auth = useCommunityAccount(() => {
+    pendingForceReload.current = true;
+    setReloadNonce((n) => n + 1);
   });
 
-  const onChangelog = updatesTab === "changelog";
-  const total = onChangelog ? changelog.length : announcements.length;
+  useEffect(() => {
+    if (scrollToDownloads && scrollToDownloads !== prevScrollReq.current) {
+      prevScrollReq.current = scrollToDownloads;
+      setTab("downloads");
+    }
+  }, [scrollToDownloads]);
+
+  useEffect(() => {
+    if (targetPathNonce && targetPathNonce !== prevPathNonce.current) {
+      prevPathNonce.current = targetPathNonce;
+      pendingPath.current = targetPath || null;
+      setTab("community");
+      setReloadNonce((n) => n + 1);
+    }
+  }, [targetPath, targetPathNonce]);
+
+  // Watch DOM dialogs/menus so native child webview never paints on top of host popups.
+  useEffect(() => {
+    if (!pageActive) {
+      setDomModalOpen(false);
+      return;
+    }
+    const check = () => setDomModalOpen(hasVisibleHostDialog());
+    check();
+    const observer = new MutationObserver(check);
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["role", "aria-modal", "inert", "hidden", "class", "style"],
+    });
+    return () => observer.disconnect();
+  }, [pageActive]);
+
+  const shouldShowWebview =
+    pageActive && tab === "community" && !overlayOpen && !domModalOpen;
+
+  const syncWebview = useCallback(
+    async (visible: boolean, explicitForce = false) => {
+      if (!("__TAURI_INTERNALS__" in window)) return;
+      const el = slotRef.current;
+      const rect = el?.getBoundingClientRect();
+      const x = rect ? Math.max(0, rect.left) : 0;
+      const y = rect ? Math.max(0, rect.top) : 0;
+      const width = rect ? Math.max(1, rect.width) : 1;
+      const height = rect ? Math.max(1, rect.height) : 1;
+      const force = explicitForce || pendingForceReload.current;
+      const path = visible ? pendingPath.current : null;
+      if (visible) {
+        pendingForceReload.current = false;
+        pendingPath.current = null;
+      }
+      try {
+        await invoke("community_webview_sync", {
+          x,
+          y,
+          width,
+          height,
+          visible,
+          path,
+          forceReload: force,
+        });
+        if (visible) setEmbedError("");
+      } catch (err) {
+        if (visible) setEmbedError(err instanceof Error ? err.message : String(err));
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    void syncWebview(shouldShowWebview, false);
+    if (!shouldShowWebview) return;
+    const el = slotRef.current;
+    if (!el) return;
+
+    let raf = 0;
+    const schedule = () => {
+      if (raf) cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        void syncWebview(true, false);
+      });
+    };
+
+    const ro = new ResizeObserver(schedule);
+    ro.observe(el);
+    window.addEventListener("resize", schedule);
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      ro.disconnect();
+      window.removeEventListener("resize", schedule);
+    };
+  }, [shouldShowWebview, reloadNonce, syncWebview]);
+
+  // Always hide child webview on unmount.
+  useEffect(() => {
+    return () => {
+      if ("__TAURI_INTERNALS__" in window) {
+        void invoke("community_webview_sync", {
+          x: 0,
+          y: 0,
+          width: 1,
+          height: 1,
+          visible: false,
+          path: null,
+          forceReload: false,
+        }).catch(() => {});
+      }
+    };
+  }, []);
+
+  const handleRefresh = () => {
+    onReload?.();
+    if (tab === "community") {
+      pendingForceReload.current = true;
+      setReloadNonce((n) => n + 1);
+    }
+  };
 
   return (
-    <PagePad>
-      <PageHead
-        title={t("s.a8776899a4")}
-        actions={
-          <>
-            {actions}
-            <Btn
-              onClick={() => {
-                onReload?.();
-                setReloadToken((n) => n + 1);
-              }}
-              disabled={loading}
-            >
-              {loading ? t("s.d47379f917") : t("s.38108eaa1d")}
-            </Btn>
-          </>
-        }
-      />
-
-      <Block title={t("s.b2be174f0f")}>
-        <StoreSection reloadToken={reloadToken} onAuthor={onAuthor} onOpenModel={onOpenModel} />
-      </Block>
-
-      <Block title={t("s.1252c81119")}>
-        <div id="download-models" ref={extrasRef} className="scroll-mt-4">
-          <ExtrasPanel filter={extrasFilter} reason={downloadReason} />
+    <div className="h-full flex flex-col min-h-0">
+      <div className="shrink-0 flex items-center justify-between gap-3 px-6 py-3">
+        <SegmentControl<CommunityTab>
+          role="tablist"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { id: "community", label: t("s.a8776899a4") },
+            { id: "downloads", label: t("s.1252c81119") },
+          ]}
+        />
+        <div className="flex items-center gap-2">
+          <CommunityActions auth={auth} />
+          <Btn onClick={handleRefresh} disabled={loading}>
+            {loading ? t("s.d47379f917") : t("s.38108eaa1d")}
+          </Btn>
         </div>
-      </Block>
-
-      <Block
-        extra={<UpdatesSwitch tab={updatesTab} onTab={onUpdatesTab} />}
-        action={total > 1 ? <Btn onClick={onAllUpdates}>{t("s.ed2172fd78")}</Btn> : undefined}
-      >
-        <CatalogTransition scope={updatesTab} order={UPDATES_TABS}>
-          <Group>
-            {onChangelog ? (
-              loading && !changelog.length ? (
-                <Quiet>{t("s.f950213ab7")}</Quiet>
-              ) : changelog.length ? (
-                <Notes entry={changelog[0]} />
-              ) : (
-                <Quiet>{t("s.0a432092e4")}</Quiet>
-              )
-            ) : !announcementsLoaded ? (
-              <Quiet>{t("s.f950213ab7")}</Quiet>
-            ) : announcements.length ? (
-              <AnnouncementRow item={announcements[0]} />
-            ) : (
-              <Quiet>{t("announcements.empty")}</Quiet>
-            )}
-          </Group>
-        </CatalogTransition>
-      </Block>
-
-    </PagePad>
-  );
-}
-
-function UpdatesSwitch({ tab, onTab }: { tab: UpdatesTab; onTab: (tab: UpdatesTab) => void }) {
-  return (
-    <SegmentControl<UpdatesTab>
-      role="tablist"
-      value={tab}
-      onChange={onTab}
-      options={[
-        { id: "changelog", label: t("s.185368440e") },
-        { id: "announcements", label: t("announcements.tab") },
-      ]}
-    />
-  );
-}
-
-function Quiet({ children }: { children: ReactNode }) {
-  return <p className="py-3 m-0 text-[13px] text-[var(--help)]">{children}</p>;
-}
-
-function UpdatesPage({ changelog, announcements, announcementsLoaded, tab, onTab, onBack }: {
-  changelog: ChangelogEntry[];
-  announcements: Announcement[];
-  announcementsLoaded: boolean;
-  tab: UpdatesTab;
-  onTab: (tab: UpdatesTab) => void;
-  onBack: () => void;
-}) {
-  useI18n();
-  const onChangelog = tab === "changelog";
-  const changelogPages = usePaged(changelog, PER_PAGE, tab);
-  const announcementPages = usePaged(announcements, PER_PAGE, tab);
-  const paged = onChangelog ? changelogPages : announcementPages;
-  function back() {
-    changelogPages.setPage(1);
-    announcementPages.setPage(1);
-    onBack();
-  }
-  return (
-    <PagePad width="read">
-      <PageHead
-        title={onChangelog ? t("s.185368440e") : t("announcements.tab")}
-        sub={onChangelog ? t("s.6ca99d2c45", { v0: changelog.length }) : t("announcements.count", { v0: announcements.length })}
-        back={back}
-      />
-      <Block
-        extra={<UpdatesSwitch tab={tab} onTab={onTab} />}
-      >
-        <CatalogTransition scope={tab} page={paged.page} order={UPDATES_TABS}>
-          <Group>
-            {onChangelog ? (
-              changelogPages.slice.length ? (
-                changelogPages.slice.map((e) => <Notes key={e.version} entry={e} />)
-              ) : (
-                <Quiet>{t("s.0a432092e4")}</Quiet>
-              )
-            ) : !announcementsLoaded ? (
-              <Quiet>{t("s.f950213ab7")}</Quiet>
-            ) : announcementPages.slice.length ? (
-              announcementPages.slice.map((item) => <AnnouncementRow key={item.id} item={item} />)
-            ) : (
-              <Quiet>{t("announcements.empty")}</Quiet>
-            )}
-          </Group>
-        </CatalogTransition>
-      </Block>
-      <Pager className="py-5" page={paged.page} pages={paged.pages} onChange={paged.setPage} />
-    </PagePad>
-  );
-}
-
-function Notes({ entry }: { entry: ChangelogEntry }) {
-  return (
-    <div className="py-3">
-      <div className="text-[15px] font-semibold">
-        {entry.version}
-        {entry.date ? (
-          <span className="font-normal text-[var(--meta)] text-[12.5px] ml-2.5">
-            {formatDate(entry.date)}
-          </span>
-        ) : null}
       </div>
-      {entry.title ? (
-        <div className="text-[13px] text-[var(--ink-muted)] mt-1">{entry.title}</div>
-      ) : null}
-      <ul className="m-2.5 ml-0 p-0 list-none">
-        {entry.notes.map((t) => (
-          <li
-            key={t}
-            className="text-[13px] text-[var(--ink-muted)] leading-relaxed pl-[18px] relative before:content-['•'] before:absolute before:left-1.5 before:text-[var(--meta)]"
-          >
-            {t}
-          </li>
-        ))}
-      </ul>
+
+      {tab === "community" ? (
+        <div ref={slotRef} className="flex-1 min-h-0 relative bg-[var(--bg)]">
+          {embedError || !("__TAURI_INTERNALS__" in window) ? (
+            <div className="h-full flex flex-col items-center justify-center gap-3 px-6 text-center">
+              <p className="m-0 text-[15px] font-medium text-[var(--ink)]">
+                {t("s.communityEmbedUnavailable")}
+              </p>
+              {embedError ? (
+                <p className="m-0 max-w-[440px] text-[12.5px] text-[var(--meta)] break-words">
+                  {embedError}
+                </p>
+              ) : null}
+              <div className="flex items-center gap-2 mt-1">
+                <Btn primary onClick={handleRefresh}>
+                  {t("s.38108eaa1d")}
+                </Btn>
+                <Btn onClick={() => void openExternal(COMMUNITY_FALLBACK_URL)}>
+                  {t("s.communityOpenBrowser")}
+                </Btn>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : (
+        <div className="flex-1 min-h-0 overflow-y-auto">
+          <PagePad>
+            <div id="download-models" className="scroll-mt-4">
+              <ExtrasPanel filter={extrasFilter} reason={downloadReason} />
+            </div>
+          </PagePad>
+        </div>
+      )}
     </div>
   );
 }

@@ -318,6 +318,65 @@ def infer_sr(exp_dir):
     return None
 
 
+def resolve_pretrained(root, req):
+    """Resolve pretrained G/D paths and metadata for official or third-party base models."""
+    sr = req["sample_rate"]
+    official_id = f"official-rvc-v2-{sr}"
+    pid = str(req.get("pretrained_id") or "").strip() or official_id
+    meta = req.get("pretrained_meta") if isinstance(req.get("pretrained_meta"), dict) else {}
+
+    explicit_g = str(req.get("pretrained_g") or "").strip()
+    explicit_d = str(req.get("pretrained_d") or "").strip()
+    if explicit_g and explicit_d:
+        pg = Path(explicit_g)
+        pd = Path(explicit_d)
+        base_model = {
+            "id": str(meta.get("id") or pid),
+            "name": str(meta.get("name") or (f"RVC v2 {sr}" if pid == official_id else pid)),
+            "spec": str(meta.get("spec") or f"rvc-v2-hifigan-{sr}"),
+        }
+        if meta.get("mirafuwa_work_id") is not None:
+            base_model["mirafuwa_work_id"] = meta["mirafuwa_work_id"]
+        if meta.get("g_sha256"):
+            base_model["g_sha256"] = str(meta["g_sha256"])
+        return pg, pd, base_model
+
+    if pid != official_id and "/" not in pid and "\\" not in pid and pid not in (".", ".."):
+        base_dir = root / "User_Data" / "pretrained" / pid
+        manifest_path = base_dir / "manifest.json"
+        if manifest_path.is_file():
+            try:
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                if isinstance(manifest, dict):
+                    g_file = str(manifest.get("gFile") or "")
+                    d_file = str(manifest.get("dFile") or "")
+                    pg = (base_dir / g_file).resolve()
+                    pd = (base_dir / d_file).resolve()
+                    base_resolved = base_dir.resolve()
+                    if g_file and d_file and base_resolved in pg.parents and base_resolved in pd.parents:
+                        base_model = {
+                            "id": str(manifest.get("id") or pid),
+                            "name": str(manifest.get("name") or pid),
+                            "spec": str(manifest.get("compatSpec") or f"{manifest.get('arch') or 'rvc-v2-hifigan'}-{manifest.get('sampleRate') or sr}"),
+                        }
+                        if manifest.get("mirafuwaWorkId") is not None:
+                            base_model["mirafuwa_work_id"] = manifest["mirafuwaWorkId"]
+                        if manifest.get("gSha256"):
+                            base_model["g_sha256"] = str(manifest["gSha256"])
+                        return pg, pd, base_model
+            except (OSError, ValueError):
+                pass
+
+    pg = root / "assets" / "pretrained_v2" / ("f0G%s.pth" % sr)
+    pd = root / "assets" / "pretrained_v2" / ("f0D%s.pth" % sr)
+    base_model = {
+        "id": official_id,
+        "name": f"RVC v2 {sr}",
+        "spec": f"rvc-v2-hifigan-{sr}",
+    }
+    return pg, pd, base_model
+
+
 def publish_voice(root, req, weights, index_path):
     """把训好的 pth/index 装进音色库，模型页能直接「使用」。
 
@@ -350,6 +409,8 @@ def publish_voice(root, req, weights, index_path):
         data["name"] = req["exp"]
         data["source"] = "trained"
         data["sample_rate"] = req["sample_rate"]
+        _, _, base_model = resolve_pretrained(root, req)
+        data["base_model"] = base_model
         data["training"] = {
             "experiment": req["exp"],
             "weights_dir": str((root / "assets" / "weights").resolve()),
@@ -750,8 +811,7 @@ def stage_train(req, exp_dir, py, root, n_stages):
          **mc.msg_fields(mc.TRAIN_PREPARING, {"count": n}))
 
     sr = req["sample_rate"]
-    pg = root / "assets" / "pretrained_v2" / ("f0G%s.pth" % sr)
-    pd = root / "assets" / "pretrained_v2" / ("f0D%s.pth" % sr)
+    pg, pd, _ = resolve_pretrained(root, req)
     if not pg.is_file() or not pd.is_file():
         fail_code(mc.TRAIN_PRETRAINED_MISSING, {"sample_rate": sr})
 
@@ -908,6 +968,10 @@ def normalize(raw):
         # 空 = 老行为（放 User_Data/models）。合法性由壳那边判过了，这里不再
         # 二次校验：worker 是被壳启动的，不是用户直接调的。
         "output_dir": str(raw.get("output_dir") or "").strip(),
+        "pretrained_id": str(raw.get("pretrained_id") or "").strip(),
+        "pretrained_g": str(raw.get("pretrained_g") or "").strip(),
+        "pretrained_d": str(raw.get("pretrained_d") or "").strip(),
+        "pretrained_meta": raw.get("pretrained_meta") if isinstance(raw.get("pretrained_meta"), dict) else {},
     }
 
 

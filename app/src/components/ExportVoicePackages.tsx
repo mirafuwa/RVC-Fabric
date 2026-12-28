@@ -8,12 +8,18 @@ import { useI18n } from "../i18n";
 import { CatalogTransition } from "./CatalogTransition";
 
 type ExportVoice = { id: string; name: string };
-type ExportResult = { folder: string; packs: Array<{ name: string; error?: string }> };
+type ExportResult = {
+  folder: string;
+  collectionManifest?: Record<string, unknown>;
+  collectionPath?: string;
+  packs: Array<{ name: string; error?: string }>;
+};
 
-export function ExportVoicePackages({ open, voices, onClose }: {
+export function ExportVoicePackages({ open, voices, onClose, onPublishCollection }: {
   open: boolean;
   voices: ExportVoice[];
   onClose: () => void;
+  onPublishCollection?: (manifest: Record<string, unknown>) => void | Promise<void>;
 }) {
   const { t } = useI18n();
   const { t: uiText } = useUiI18n();
@@ -112,9 +118,28 @@ export function ExportVoicePackages({ open, voices, onClose }: {
         </CatalogTransition>
         <div className="flex flex-wrap justify-end gap-2">
           <Btn disabled={busy} onClick={close}>{uiText(result ? "ui.common.close" : "ui.common.cancel")}</Btn>
-          {result ? retryIds.length > 0 && <Btn primary busy={busy} disabled={busy}
-            onClick={() => void start(retryIds)}>{t("publication.retryExport")}</Btn>
-            : <Btn primary busy={busy} disabled={!ids.length || busy} onClick={() => void start(ids)}>{title}</Btn>}
+          {result ? (
+            <>
+              {retryIds.length > 0 && (
+                <Btn busy={busy} disabled={busy} onClick={() => void start(retryIds)}>
+                  {t("publication.retryExport")}
+                </Btn>
+              )}
+              {onPublishCollection && result.collectionManifest && result.packs.length > failures.length && (
+                <Btn
+                  primary
+                  disabled={busy}
+                  onClick={() => {
+                    void Promise.resolve(onPublishCollection(result.collectionManifest!)).then(() => onClose());
+                  }}
+                >
+                  {t("s.publishToCommunity")}
+                </Btn>
+              )}
+            </>
+          ) : (
+            <Btn primary busy={busy} disabled={!ids.length || busy} onClick={() => void start(ids)}>{title}</Btn>
+          )}
         </div>
       </div>
     </Modal>

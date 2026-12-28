@@ -18,6 +18,13 @@ import { pickPath } from "mirafuwa-ui/fabric";
 import { askConfirm } from "mirafuwa-ui/fabric";
 import { auditionVoice } from "../lib/audition";
 import { TOOL_BOX } from "./Select";
+import { listen } from "../lib/listen";
+import { dropListen } from "../lib/tauriListen";
+import {
+  importPretrainedInteractive,
+  officialPretrainedId,
+  type CustomPretrained,
+} from "../lib/pretrained";
 
 type Pretrained = { sample_rate: string; ready: boolean };
 
@@ -43,6 +50,7 @@ type Status = {
   hubert_present?: boolean;
   nvidia?: boolean;
   pretrained?: Pretrained[];
+  custom_pretrained?: CustomPretrained[];
   experiments?: Experiment[];
   suggested_batch?: number;
   disk_free_bytes?: number | null;
@@ -214,6 +222,8 @@ export function TrainPanel() {
   /** 训好的音色放哪。空 = User_Data/models。上次的选择记在配置里。 */
   const [outDir, setOutDir] = useState("");
   const [sr, setSr] = useState("48k");
+  const [baseModelId, setBaseModelId] = useState(() => officialPretrainedId("48k"));
+  const [importingBase, setImportingBase] = useState(false);
   const [epochs, setEpochs] = useState(200);
   const [batch, setBatch] = useState(4);
   // A ref keeps the initial batch suggestion from being re-applied after the
@@ -329,6 +339,21 @@ export function TrainPanel() {
     void invoke<string>("train_output_dir")
       .then((d) => setOutDir(d || ""))
       .catch(() => {});
+    if (!("__TAURI_INTERNALS__" in window)) return;
+    let disposed = false;
+    let un: (() => void) | undefined;
+    void listen("pretrained-changed", () => {
+      if (!disposed) void load();
+    })
+      .then((fn) => {
+        if (disposed) dropListen(fn);
+        else un = fn;
+      })
+      .catch(() => {});
+    return () => {
+      disposed = true;
+      dropListen(un);
+    };
   }, [load]);
 
   const queueState = queue.jobs.map(job => `${job.id}:${job.state}`).join("|");
@@ -346,7 +371,43 @@ export function TrainPanel() {
   const existing = st.experiments?.find((e) => e.name === name.trim());
   // 有切片就能续跑，预处理是最慢的一步（几十分钟），能跳过就跳过。
   const resume = copiedResume?.exp === name ? copiedResume.resume : !!existing?.resumable;
-  const srReady = st.pretrained?.find((p) => p.sample_rate === sr)?.ready ?? false;
+  const officialSrReady = st.pretrained?.find((p) => p.sample_rate === sr)?.ready ?? false;
+  const customForSr = (st.custom_pretrained || []).filter((item) => item.sampleRate === sr);
+  const effectiveBaseModelId =
+    baseModelId === officialPretrainedId(sr) || customForSr.some((c) => c.id === baseModelId)
+      ? baseModelId
+      : officialPretrainedId(sr);
+  const selectedCustomBase = customForSr.find((c) => c.id === effectiveBaseModelId);
+  const srReady = selectedCustomBase ? true : officialSrReady;
+  const importBaseModel = async () => {
+    if (importingBase) return;
+    setImportingBase(true);
+    showInfo("");
+    try {
+      const imported = await importPretrainedInteractive();
+      if (!imported) return;
+      setSr(imported.sampleRate);
+      setBaseModelId(imported.id);
+      await load();
+      showInfo(t("s.pretrainedImportDone", { v0: imported.name, v1: imported.sampleRate }));
+    } catch (e) {
+      showErr(String(e));
+    } finally {
+      setImportingBase(false);
+    }
+  };
+  const openCommunityPretrained = () => {
+    void invoke("open_community_path", { path: null }).catch(() => undefined);
+  };
+  const publishTrainedToCommunity = async () => {
+    if (!trained) return;
+    try {
+      await invoke("community_stage_voice_publish", { dir: trained });
+      await invoke("open_community_path", { path: "/w/new?fromHost=1" });
+    } catch (e) {
+      showErr(String(e));
+    }
+  };
   // 只有最吃显存的那档就绪：显存不够的用户没有退路，得先告诉他退路在哪。
   const readySrs = (st.pretrained || []).filter((p) => p.ready).map((p) => p.sample_rate);
   const onlyHighSrReady = readySrs.length === 1 && readySrs[0] === "48k";
@@ -464,6 +525,7 @@ export function TrainPanel() {
           resume,
           save_every_weights: saveWeights,
           output_dir: outDir,
+          pretrained_id: effectiveBaseModelId,
         },
       });
     } catch (e) {
@@ -655,12 +717,42 @@ export function TrainPanel() {
             <Select
               box={TOOL_BOX}
               value={sr}
-              onChange={setSr}
-              options={(st.pretrained || [{ sample_rate: "48k", ready: false }]).map((p) => ({
-                id: p.sample_rate,
-                label: p.sample_rate + (p.ready ? "" : t("s.3d19649847")),
-              }))}
+              onChange={(nextSr) => {
+                setSr(nextSr);
+                setBaseModelId(officialPretrainedId(nextSr));
+              }}
+              options={(st.pretrained || [{ sample_rate: "48k", ready: false }]).map((p) => {
+                const hasCustom = (st.custom_pretrained || []).some((c) => c.sampleRate === p.sample_rate);
+                return {
+                  id: p.sample_rate,
+                  label: p.sample_rate + (p.ready || hasCustom ? "" : t("s.3d19649847")),
+                };
+              })}
             />
+          </div>
+          <div className={ROW}>
+            <span className={LABEL}>{t("s.trainBaseModel")}</span>
+            <Select
+              box={TOOL_BOX}
+              value={effectiveBaseModelId}
+              onChange={setBaseModelId}
+              options={[
+                {
+                  id: officialPretrainedId(sr),
+                  label: `RVC v2 ${sr}` + (officialSrReady ? "" : t("s.3d19649847")),
+                },
+                ...customForSr.map((item) => ({
+                  id: item.id,
+                  label: item.version ? `${item.name} (${item.version})` : item.name,
+                })),
+              ]}
+            />
+            <Btn busy={importingBase} disabled={importingBase} onClick={() => void importBaseModel()}>
+              {t("s.trainImportBaseModel")}
+            </Btn>
+            <Btn onClick={openCommunityPretrained}>
+              {t("s.trainFindBaseModel")}
+            </Btn>
           </div>
           {/* 只给相对判断，不给「48k 需要 8 GB」这种绝对承诺 —— 那取决于批大小、
               数据集长度和显卡，说死了就会有人拿着它来对账。 */}
@@ -861,9 +953,12 @@ export function TrainPanel() {
           eta={eta} onAction={queue.action} onBatch={editTrainingCopy} />
 
         {trained && !running ? (
-          <div className="mt-3">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <Btn onClick={() => void audition()} busy={auditing} disabled={auditing}>
               {auditing ? t("s.auditionBusy") : t("s.auditionBtn")}
+            </Btn>
+            <Btn onClick={() => void publishTrainedToCommunity()}>
+              {t("s.publishToCommunity")}
             </Btn>
           </div>
         ) : null}

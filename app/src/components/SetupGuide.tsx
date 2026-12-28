@@ -1,6 +1,6 @@
 import { ErrorDialog } from "./ErrorNote";
 import { diagnosticOf } from "../lib/diagnostics";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { invoke } from "../lib/invoke";
 import { Switch } from "mirafuwa-ui";
 import { Btn } from "./ui";
@@ -11,14 +11,11 @@ import { Modal } from "./Modal";
 import { t } from "../i18n/t";
 import { useI18n } from "../i18n";
 import { useConfig } from "../hooks/useConfig";
-import { setConfig } from "../lib/config";
 import { pickMonitorDevice } from "../lib/deviceSetup";
 import { useOneClickSetup } from "../lib/oneClickSetup";
 import { useCableCheck } from "../lib/cableCheck";
 import { buildRoutes, detectRoutes, deviceNames, useVbCable } from "../lib/routes";
 import { formatLocalizedList } from "../lib/voiceDisplay";
-import { issueLink, qqGroupLink } from "../lib/links";
-import { openExternal } from "../lib/external";
 import type { PageId } from "../lib/nav";
 
 /**
@@ -67,18 +64,6 @@ export function SetupGuide(props: Props) {
   // 换步的方向：往后翻从右边进，往前翻从左边进
   const [dir, setDir] = useState<1 | -1>(1);
   const index = GUIDE_STEPS.indexOf(step);
-  // 反馈须知：true = 还没看过，先看它；null = 还没读到配置，先不画，免得步骤闪一下再换成须知
-  const [notice, setNotice] = useState<boolean | null>(null);
-  useEffect(() => {
-    if (!open || notice !== null) return;
-    void invoke<Record<string, unknown>>("config_get")
-      .then((cfg) => setNotice(cfg.feedback_notice_done !== true))
-      .catch(() => setNotice(false));
-  }, [open, notice]);
-  const ackNotice = () => {
-    setNotice(false);
-    void setConfig({ feedback_notice_done: true }).catch(() => {});
-  };
 
   // 状态每两秒读一次：装声卡、下音色都是在别处完成的，回来时这里要已经知道
   useEffect(() => {
@@ -109,9 +94,8 @@ export function SetupGuide(props: Props) {
   );
 
   return (
-    <Modal open={open && notice !== null} z={60}>
+    <Modal open={open} z={60}>
       <div className="guide-panel w-full max-w-[600px] rounded-[var(--r)] bg-[var(--surface)] shadow-[0_22px_56px_-18px_rgba(20,26,33,.34)] p-7">
-        {notice ? <FeedbackNotice onDone={ackNotice} /> : <>
         <div className="flex items-baseline gap-3">
           <h2 className="text-[22px] font-semibold m-0">{t("s.guide.title")}</h2>
           <span className="text-[12.5px] text-[var(--meta)]">{t("s.guide.count", { v0: index + 1, v1: GUIDE_STEPS.length })}</span>
@@ -168,40 +152,8 @@ export function SetupGuide(props: Props) {
             <Btn primary={Boolean(done[step]) || step === "devices"} onClick={() => go(index + 1)}>{t("s.guide.next")}</Btn>
           )}
         </div>
-        </>}
       </div>
     </Modal>
-  );
-}
-
-/**
- * 引导最前面的反馈须知：出了问题去哪说、说之前准备什么。
- *
- * 引导的几步管不到用户遇到的各种问题，评论区也不是客服。所以第一次打开引导时先把
- * 反馈的去处和要点摆出来，点「我知道了」后不再出现。
- */
-function FeedbackNotice({ onDone }: { onDone: () => void }) {
-  const qq = qqGroupLink();
-  const issues = issueLink();
-  return (
-    <div>
-      <h2 className="text-[22px] font-semibold m-0">{t("s.guide.notice.title")}</h2>
-      <div className="mt-5 flex gap-6 items-start max-[560px]:flex-col">
-        <ol className="m-0 pl-5 flex-1 min-w-0 flex flex-col gap-3 text-[13px] text-[var(--ink)] leading-relaxed">
-          <li>{t("s.guide.notice.where")}</li>
-          <li>{t("s.guide.notice.diag")}</li>
-          <li>{t("s.guide.notice.detail")}</li>
-        </ol>
-        {qq?.qr ? (
-          <img src={qq.qr} alt={qq.title} draggable={false} className="flex-none w-[128px] h-auto rounded-[var(--rs)] select-none" />
-        ) : null}
-      </div>
-      <div className="mt-7 flex items-center gap-2">
-        <Btn onClick={() => void openExternal(issues.url)}>{issues.short}</Btn>
-        <span className="flex-1" />
-        <Btn primary onClick={onDone}>{t("s.guide.notice.ok")}</Btn>
-      </div>
-    </div>
   );
 }
 
@@ -415,49 +367,6 @@ async function setMonitor(c: ReturnType<typeof useConfig>, status: Record<string
   const dev = v ? pickMonitorDevice(c.cfg, status) : undefined;
   if (dev) void c.set("monitor_device", dev);
   await c.set("monitor_self", v, true);
-}
-
-/**
- * 反馈须知的独立入口。
- *
- * 跳过运行时补全的人不进完整引导（五步大半做不了），但「出了问题去哪说」这
- * 一页对谁都成立，所以单独弹一次。装完运行时走
- * SetupGuide，那里面自带同一页，已看过的这里直接交还，不闪空弹窗。
- */
-export function FeedbackNoticeGate({ open, onDone }: { open: boolean; onDone: () => void }) {
-  const [show, setShow] = useState(false);
-  const onDoneRef = useRef(onDone);
-  onDoneRef.current = onDone;
-  useEffect(() => {
-    if (!open) {
-      setShow(false);
-      return;
-    }
-    let alive = true;
-    void invoke<Record<string, unknown>>("config_get")
-      .then((cfg) => {
-        if (!alive) return;
-        if (cfg.feedback_notice_done === true) onDoneRef.current();
-        else setShow(true);
-      })
-      .catch(() => {
-        if (alive) onDoneRef.current();
-      });
-    return () => {
-      alive = false;
-    };
-  }, [open]);
-  const ack = () => {
-    void setConfig({ feedback_notice_done: true }).catch(() => {});
-    onDone();
-  };
-  return (
-    <Modal open={open && show} z={60}>
-      <div className="guide-panel w-full max-w-[600px] rounded-[var(--r)] bg-[var(--surface)] shadow-[0_22px_56px_-18px_rgba(20,26,33,.34)] p-7">
-        <FeedbackNotice onDone={ack} />
-      </div>
-    </Modal>
-  );
 }
 
 /** 收起后留在右下角的小按钮：点它回到引导的那一步。 */

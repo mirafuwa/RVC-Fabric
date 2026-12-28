@@ -21,8 +21,8 @@ import { AudioRecoveryBanner } from "./components/AudioRecovery";
 import { Btn } from "./components/ui";
 import { Toggle } from "./components/controls";
 import { followLinks } from "./lib/links";
-import { QrDialog } from "./components/QrDialog";
 import { WebDialogHost } from "./components/WebDialog";
+import { openTool } from "./components/ToolWindow";
 import { NativeDialogHint } from "./components/NativeDialogHint";
 import { openExternal } from "./lib/external";
 import { comboFromEvent, localAudioHotkeyMap, localHotkeyMap, typingInto, type AudioHotkeyBinding } from "./lib/hotkeys";
@@ -351,8 +351,6 @@ export default function App() {
   // 数的是**完成**的次数（开启→停止算一次），不是点了几次开启：起了又立刻
   // 报错停掉的不该算数，那种时候用户正在烦躁，问他要不要关注是最糟的时机。
   const [askFollow, setAskFollow] = useState(false);
-  // 有二维码的社媒（QQ 群）点开的是图片，不是外链。
-  const [qr, setQr] = useState<{ src: string; label: string } | null>(null);
   const wasRunning = useRef(false);
   useEffect(() => {
     const was = wasRunning.current;
@@ -647,16 +645,16 @@ export default function App() {
     setSettingsTab("device");
     setPage("settings");
   }, []);
-  // 「用不了？联系社区」的落点。仓库与社媒那张表只在「其他」页有一份，
-  // 不在设置页和说明页各抄一遍 —— 抄了就得改三处，迟早对不上。
-  // 加一 = 「再滚一次」：同一页反复点也要每次都滚过去。
-  const [communityNonce, setCommunityNonce] = useState(0);
   const [moreTopNonce, setMoreTopNonce] = useState(0);
-  const openCommunity = useCallback(() => {
-    setCommunityNonce((n) => n + 1);
-    // 清掉上一次的社区落点，避免之后进入「其他」时把旧请求当成新请求。
-    setMoreTopNonce(0);
-    setPage("more");
+  const [communityPath, setCommunityPath] = useState<string | null>(null);
+  const [communityPathNonce, setCommunityPathNonce] = useState(0);
+  const openCommunity = useCallback((path?: string) => {
+    const clean = typeof path === "string" && path.trim() ? path.trim() : null;
+    if (clean !== null) {
+      setCommunityPath(clean);
+      setCommunityPathNonce((n) => n + 1);
+    }
+    setPage("community");
   }, []);
   useEffect(() => {
     const unlisten = listen<{ destination: string }>("diagnostic-navigate", ({ payload }) => {
@@ -666,6 +664,15 @@ export default function App() {
     });
     return () => { void unlisten.then(fn => fn()).catch(() => {}); };
   }, [openCommunity, openDeviceSettings]);
+  useEffect(() => {
+    let un: (() => void) | undefined;
+    void listen<{ path?: string | null }>("open-community-path", (e) => {
+      setCommunityPath(e.payload?.path || null);
+      setCommunityPathNonce((n) => n + 1);
+      setPage("community");
+    }).then((f) => { un = f; });
+    return () => dropListen(un);
+  }, []);
   const [helpFocus, setHelpFocus] = useState("");
   const [helpFocusNonce, setHelpFocusNonce] = useState(0);
   const openHelp = useCallback((section?: string) => {
@@ -798,7 +805,13 @@ export default function App() {
       .catch(() => { });
   }, [syncParams]);
 
-  const openCommunityPage = useCallback(() => setPage("community"), []);
+  const openCommunityPage = useCallback((path?: string) => {
+    if (typeof path === "string" && path.trim()) {
+      setCommunityPath(path.trim());
+      setCommunityPathNonce((n) => n + 1);
+    }
+    setPage("community");
+  }, []);
   const { reload: changelogReload } = changelog;
   const { reload: announcementsReload } = announcements;
   const reloadCommunity = useCallback(() => {
@@ -865,6 +878,37 @@ export default function App() {
   // 或别的路径触发的换模型），把底栏/卡片显示对齐到事实，而不是持久化的
   // 选择意图。对账细节（generation 防迟到覆盖、精确身份匹配、字段缺席
   // 不动）在 useActiveVoiceReconcile 里。
+  useEffect(() => {
+    let disposed = false;
+    let unVoice: (() => void) | undefined;
+    let unPretrained: (() => void) | undefined;
+    void listen<{ name?: string; dir?: string; path?: string }>("community-use-work", (ev) => {
+      if (disposed || !ev.payload?.path) return;
+      const model: VoiceModel = {
+        name: ev.payload.name || "",
+        dir: ev.payload.dir || "",
+        path: ev.payload.path,
+        file: ev.payload.path.split(/[\\/]/).pop() || "",
+        source: "user_data",
+      };
+      void requestVoiceSwitch(model, (info) => applyVoiceChange(info));
+    }).then((fn) => {
+      if (disposed) dropListen(fn);
+      else unVoice = fn;
+    });
+    void listen("community-use-pretrained", () => {
+      if (!disposed) void openTool("train");
+    }).then((fn) => {
+      if (disposed) dropListen(fn);
+      else unPretrained = fn;
+    });
+    return () => {
+      disposed = true;
+      dropListen(unVoice);
+      dropListen(unPretrained);
+    };
+  }, [applyVoiceChange]);
+
   useActiveVoiceReconcile(
     engine.running,
     engine.status,
@@ -1232,6 +1276,19 @@ export default function App() {
     setAnnouncementDetail(null);
   };
 
+  const hostOverlayOpen = Boolean(
+    showLangGate ||
+      (showProvision && !provisionMinimized) ||
+      needsMigration ||
+      (audioTools.open && !audioToolsMinimized) ||
+      killAsk ||
+      closeAsk ||
+      selfCheckOpen ||
+      guide.open ||
+      announcementDialog ||
+      (trouble && classifyTrouble(engine.lastError) !== "voice"),
+  );
+
   return (
     // 根容器不铺底色：底色在 html 上，壁纸层夹在中间。这里再铺一层不透明的
     // --bg 会把壁纸盖死 —— 这正是「背景图设了没反应」的另一半原因。
@@ -1240,9 +1297,6 @@ export default function App() {
         page={page}
         onPage={(id) => {
           if (id === "more") {
-            // 顶部导航进入「其他」是普通页面导航，应回到页首；社区入口才滚到
-            // 社媒区。清除社区请求也避免旧落点在返回时再次触发。
-            setCommunityNonce(0);
             setMoreTopNonce((n) => n + 1);
           }
           setPage(id);
@@ -1322,14 +1376,14 @@ export default function App() {
             case "community":
               return (
                 <CommunityPage
-                  changelog={changelog.feed}
                   loading={changelog.loading}
-                  announcements={announcements.items}
-                  announcementsLoaded={announcements.loaded}
                   onReload={reloadCommunity}
                   downloadReason={extrasReason}
                   extrasFilter={extrasFilter}
                   scrollToDownloads={scrollToDownloads}
+                  targetPath={communityPath}
+                  targetPathNonce={communityPathNonce}
+                  overlayOpen={hostOverlayOpen}
                 />
               );
             case "audio":
@@ -1388,7 +1442,6 @@ export default function App() {
                     setShowProvision(true);
                   }}
                   onOpenDownloadModels={openDownloadModels}
-                  focusCommunityNonce={communityNonce}
                   resetScrollNonce={moreTopNonce}
                 />
               );
@@ -1571,13 +1624,6 @@ export default function App() {
                 <Btn
                   key={l.url}
                   onClick={() => {
-                    // 二维码那条（QQ 群）没有能跳的地址，点开是图片。
-                    // 浮层留着不关：关掉它这条邀请就不会再出现，用户扫完码
-                    // 想再看一眼群名都没地方看了。
-                    if (l.qr) {
-                      setQr({ src: l.qr, label: l.title });
-                      return;
-                    }
                     void openExternal(l.url);
                     closeFollow();
                   }}
@@ -1608,10 +1654,6 @@ export default function App() {
           },
         }}
       />
-
-      <Leave>{qr ? (
-        <QrDialog src={qr.src} label={qr.label} onClose={() => setQr(null)} />
-      ) : null}</Leave>
 
       <WebDialogHost />
       <NativeDialogHint />

@@ -200,7 +200,57 @@ fn export(root: &Path, dest: &Path, dirs: Vec<String>) -> Result<Value, String> 
         records.push(record(name, result));
     }
     let manifest = write_manifest(output.join("pack-checksums.json"), &records)?;
-    Ok(serde_json::json!({ "folder": output, "manifest": manifest, "packs": records }))
+    let collection_manifest = build_collection_manifest(&records);
+    let collection_path = output.join("mirafuwa-collection.json");
+    let _ = fs::write(
+        &collection_path,
+        serde_json::to_vec_pretty(&collection_manifest).unwrap_or_default(),
+    );
+    Ok(serde_json::json!({
+        "folder": output,
+        "manifest": manifest,
+        "collectionManifest": collection_manifest,
+        "collectionPath": collection_path,
+        "packs": records
+    }))
+}
+
+fn build_collection_manifest(packs: &[Pack]) -> Value {
+    let items: Vec<Value> = packs
+        .iter()
+        .filter_map(|pack| {
+            let details = pack.result.as_ref()?;
+            let meta = &details.metadata;
+            let title = meta["name"]
+                .as_str()
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or(pack.name.trim_end_matches(".zip"));
+            let mut item = serde_json::Map::new();
+            item.insert("title".into(), Value::String(title.to_string()));
+            item.insert("kind".into(), Value::String("model".into()));
+            item.insert("path".into(), Value::String(pack.name.clone()));
+            if let Some(v) = meta["version"].as_str().filter(|s| !s.trim().is_empty()) {
+                item.insert("version".into(), Value::String(v.to_string()));
+            }
+            if let Some(s) = meta["description"].as_str().filter(|s| !s.trim().is_empty()) {
+                item.insert("summary".into(), Value::String(s.chars().take(300).collect()));
+            }
+            if let Some(s) = meta["series"].as_str().filter(|s| !s.trim().is_empty()) {
+                item.insert("series".into(), Value::String(s.to_string()));
+            }
+            if let Some(g) = meta["group"].as_str().filter(|s| !s.trim().is_empty()) {
+                item.insert("group".into(), Value::String(g.to_string()));
+            }
+            Some(Value::Object(item))
+        })
+        .collect();
+    serde_json::json!({
+        "schemaVersion": 1,
+        "collection": {
+            "kind": "model",
+        },
+        "items": items,
+    })
 }
 
 fn write_manifest(path: PathBuf, packs: &[Pack]) -> Result<PathBuf, String> {

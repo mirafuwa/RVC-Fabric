@@ -877,6 +877,7 @@ pub fn status(root: &Path) -> Value {
         .iter()
         .map(|sr| json!({ "sample_rate": sr, "ready": pretrained_ready(root, sr) }))
         .collect();
+    let custom_pretrained = crate::pretrained::list_json(root)["items"].clone();
     json!({
         "runtime_ready": paths::runtime_ready(root),
         "worker_present": worker_script(root).is_file(),
@@ -884,6 +885,7 @@ pub fn status(root: &Path) -> Value {
         "hubert_present": root.join("assets").join("hubert").join("hubert_base.pt").is_file(),
         "nvidia": nvidia,
         "pretrained": pre,
+        "custom_pretrained": custom_pretrained,
         "experiments": experiments(root),
         "suggested_batch": suggested_batch(),
         "rmvpe_present": rmvpe_ready(root),
@@ -1068,6 +1070,9 @@ pub struct TrainReq {
     /// 最后落在谁也找不到的地方。
     #[serde(default)]
     pub output_dir: String,
+    /// Optional base model id (`official-rvc-v2-{sr}` or third-party id under `User_Data/pretrained/`).
+    #[serde(default)]
+    pub pretrained_id: Option<String>,
 }
 
 const F0_METHODS: [&str; 4] = ["rmvpe", "harvest", "pm", "dio"];
@@ -1148,9 +1153,7 @@ pub(crate) fn preflight(root: &Path, req: &TrainReq) -> Result<(), String> {
     if req.f0_method == "rmvpe" && !rmvpe_ready(root) {
         return Err(crate::i18n::t("s.trainRmvpeMissing"));
     }
-    if !pretrained_ready(root, &req.sample_rate) {
-        return Err(crate::i18n::te("s.c7a9f88925", &req.sample_rate));
-    }
+    crate::pretrained::resolve(root, &req.sample_rate, req.pretrained_id.as_deref())?;
     if !root
         .join("assets")
         .join("hubert")
@@ -1508,6 +1511,8 @@ fn run_inner(
     device: &str,
 ) -> Result<Value, String> {
     preflight(root, req)?;
+    let resolved_pre =
+        crate::pretrained::resolve(root, &req.sample_rate, req.pretrained_id.as_deref())?;
 
     // 参数走临时文件不走命令行：数据集路径里有中文和空格是常态。
     let reqfile = paths::update_cache(root).join("train_request.json");
@@ -1527,6 +1532,10 @@ fn run_inner(
         "resume": req.resume,
         "save_every_weights": req.save_every_weights,
         "output_dir": req.output_dir,
+        "pretrained_id": resolved_pre.id,
+        "pretrained_g": resolved_pre.g_path.to_string_lossy(),
+        "pretrained_d": resolved_pre.d_path.to_string_lossy(),
+        "pretrained_meta": resolved_pre.meta_json(),
     });
     std::fs::write(
         &reqfile,
@@ -2109,6 +2118,7 @@ mod tests {
             resume: false,
             save_every_weights: false,
             output_dir: String::new(),
+            pretrained_id: None,
         };
         // 没 Runtime 就该在这里停，而不是起个进程再失败。
         assert!(preflight(&base, &req).is_err());
@@ -2231,6 +2241,7 @@ mod diagnostic_tests {
             resume: false,
             save_every_weights: true,
             output_dir: String::new(),
+            pretrained_id: None,
         }
     }
     #[test]

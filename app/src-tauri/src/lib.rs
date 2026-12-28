@@ -24,9 +24,9 @@ pub mod catalog;
 mod ckpt;
 mod community_account;
 mod community_catalog;
+mod community_embed;
 mod community_publish;
 mod config;
-mod consult;
 mod crash;
 mod device_watch;
 mod diagnostics;
@@ -55,6 +55,7 @@ mod mirrors;
 mod mobile;
 mod model_versions;
 pub mod paths;
+mod pretrained;
 mod protocol;
 mod provision;
 mod publication_packs;
@@ -565,6 +566,7 @@ async fn config_set_impl(
                     return Err("audio_hotkey_conflict".into());
                 }
             }
+            audio_voice::validate_monitor_patch(&root, &patch)?;
             let out = config::update(&root, patch.clone())?;
             if ["monitor_self", "monitor_device", "audio_preview_device_id"]
                 .iter()
@@ -1126,38 +1128,6 @@ async fn diagnostics_build(
     result.map_err(|error| crate::diagnostics::command_error("diagnostics_build", error))
 }
 
-/// 朗读稿 + 现在录到什么程度了。界面照着它画。
-#[tauri::command]
-fn consult_state(
-    state: State<'_, Mutex<AppState>>,
-) -> Result<Value, crate::diagnostics::CommandError> {
-    let result: Result<_, String> = (|| Ok(consult::state(&root_clone(&state)?)))();
-    result.map_err(|error| crate::diagnostics::command_error("consult_state", error))
-}
-
-/// 开始录一种语言的原声。语言只认 zh / en / ja。
-#[tauri::command]
-async fn consult_record_start(
-    app: AppHandle,
-    state: State<'_, Mutex<AppState>>,
-    lang: String,
-) -> Result<Value, crate::diagnostics::CommandError> {
-    let result: Result<_, String> = async {
-        let root = root_clone(&state)?;
-        tauri::async_runtime::spawn_blocking(move || consult::record_start(&app, &root, &lang))
-            .await
-            .map_err(|e| e.to_string())?
-    }
-    .await;
-    result.map_err(|error| crate::diagnostics::command_error("consult_record_start", error))
-}
-
-/// 停止录音。和语音转换那边共用同一个录音器，所以直接借它的停。
-#[tauri::command]
-fn consult_record_stop() {
-    sts::cancel_record();
-}
-
 /// 仅本人声音：模型是否就绪。
 #[tauri::command]
 fn voice_iso_state(
@@ -1168,41 +1138,125 @@ fn voice_iso_state(
         .map_err(|error| crate::diagnostics::command_error("voice_iso_state", error))
 }
 
-/// 把录好的全删掉，重来一次。
 #[tauri::command]
-fn consult_clear(
+fn pretrained_list(
     state: State<'_, Mutex<AppState>>,
 ) -> Result<Value, crate::diagnostics::CommandError> {
-    let result: Result<_, String> = (|| {
-        let root = root_clone(&state)?;
-        consult::clear(&root);
-        Ok(consult::state(&root))
-    })();
-    result.map_err(|error| crate::diagnostics::command_error("consult_clear", error))
+    root_clone(&state)
+        .map(|root| pretrained::list_json(&root))
+        .map_err(|error| crate::diagnostics::command_error("pretrained_list", error))
 }
 
-/// 出包：把每种语言的原声用当前参数转一遍，连同性能记录一起打成 zip。
-///
-/// 转换要几十秒（第一次还要付冷启动），所以丢给阻塞线程池。
 #[tauri::command]
-async fn consult_build(
+fn pretrained_pick_files(window: tauri::WebviewWindow, mode: String) -> Value {
+    let dialog = crate::shell_extras::dialog_on(Some(&window));
+    match mode.as_str() {
+        "zip" => {
+            let picked = dialog
+                .add_filter("ZIP", &["zip"])
+                .pick_file()
+                .map(|p| p.to_string_lossy().into_owned());
+            json!({ "zip": picked })
+        }
+        "pth" => {
+            let picked = dialog
+                .add_filter("PTH", &["pth"])
+                .pick_file()
+                .map(|p| p.to_string_lossy().into_owned());
+            json!({ "file": picked })
+        }
+        _ => {
+            let picked = dialog
+                .add_filter("Pretrained (.zip, .pth)", &["zip", "pth"])
+                .pick_files()
+                .unwrap_or_default()
+                .into_iter()
+                .map(|p| p.to_string_lossy().into_owned())
+                .collect::<Vec<_>>();
+            json!({ "files": picked })
+        }
+    }
+}
+
+#[tauri::command]
+async fn pretrained_import_files(
     app: AppHandle,
     state: State<'_, Mutex<AppState>>,
-    note: String,
+    g_path: String,
+    d_path: String,
+    name: Option<String>,
 ) -> Result<Value, crate::diagnostics::CommandError> {
-    let result: Result<_, String> = async {
+    let result: Result<Value, String> = async {
         let root = root_clone(&state)?;
-        tauri::async_runtime::spawn_blocking(move || {
-            consult::build(&app, &root, &note).map(|(p, missing)| {
-                let _ = shell_extras::reveal(&p);
-                json!({"ok": true, "path": p.to_string_lossy(), "missing": missing})
-            })
+        let manifest = tauri::async_runtime::spawn_blocking(move || {
+            pretrained::import_files(&root, &g_path, &d_path, name)
         })
         .await
-        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())??;
+        let _ = app.emit("pretrained-changed", json!({ "id": manifest.id }));
+        serde_json::to_value(manifest).map_err(|e| e.to_string())
     }
     .await;
-    result.map_err(|error| crate::diagnostics::command_error("consult_build", error))
+    result.map_err(|error| crate::diagnostics::command_error("pretrained_import_files", error))
+}
+
+#[tauri::command]
+async fn pretrained_import_zip(
+    app: AppHandle,
+    state: State<'_, Mutex<AppState>>,
+    zip_path: String,
+    metadata: Option<pretrained::ImportMeta>,
+) -> Result<Value, crate::diagnostics::CommandError> {
+    let result: Result<Value, String> = async {
+        let root = root_clone(&state)?;
+        let meta = metadata.unwrap_or_default();
+        let manifest = tauri::async_runtime::spawn_blocking(move || {
+            pretrained::import_zip(&root, Path::new(&zip_path), meta)
+        })
+        .await
+        .map_err(|e| e.to_string())??;
+        let _ = app.emit("pretrained-changed", json!({ "id": manifest.id }));
+        serde_json::to_value(manifest).map_err(|e| e.to_string())
+    }
+    .await;
+    result.map_err(|error| crate::diagnostics::command_error("pretrained_import_zip", error))
+}
+
+#[tauri::command]
+async fn pretrained_remove(
+    app: AppHandle,
+    state: State<'_, Mutex<AppState>>,
+    id: String,
+) -> Result<Value, crate::diagnostics::CommandError> {
+    let result: Result<Value, String> = async {
+        let root = root_clone(&state)?;
+        let id_clone = id.clone();
+        let freed = tauri::async_runtime::spawn_blocking(move || pretrained::remove(&root, &id))
+            .await
+            .map_err(|e| e.to_string())??;
+        let _ = app.emit("pretrained-changed", json!({ "removed": id_clone }));
+        Ok(json!({ "ok": true, "freed_bytes": freed }))
+    }
+    .await;
+    result.map_err(|error| crate::diagnostics::command_error("pretrained_remove", error))
+}
+
+#[tauri::command]
+fn open_community_path(
+    app: AppHandle,
+    path: Option<String>,
+) -> Result<(), diagnostics::CommandError> {
+    let result = (|| -> Result<(), String> {
+        let main = app
+            .get_webview_window("main")
+            .ok_or_else(|| i18n::t("s.toolMainWindowGone"))?;
+        main.unminimize().map_err(|e| e.to_string())?;
+        main.show().map_err(|e| e.to_string())?;
+        main.set_focus().map_err(|e| e.to_string())?;
+        main.emit("open-community-path", json!({ "path": path }))
+            .map_err(|e| e.to_string())
+    })();
+    result.map_err(|e| diagnostics::command_error("open_community_path", e))
 }
 
 /// More page: how much regenerable cache is sitting on disk.
@@ -4092,12 +4146,23 @@ pub fn run() {
             cache_status,
             cache_clear,
             storage_clean,
-            consult_build,
-            consult_state,
-            consult_record_start,
-            consult_record_stop,
             voice_iso_state,
-            consult_clear,
+            pretrained_list,
+            pretrained_pick_files,
+            pretrained_import_files,
+            pretrained_import_zip,
+            pretrained_remove,
+            open_community_path,
+            community_embed::community_webview_sync,
+            community_embed::community_bridge_installed_state,
+            community_embed::community_bridge_install_work,
+            community_embed::community_bridge_use_work,
+            community_embed::community_bridge_take_publish_draft,
+            community_embed::community_bridge_diagnostics,
+            community_embed::community_bridge_cancel_install,
+            community_embed::community_bridge_active_installs,
+            community_embed::community_stage_publish_draft,
+            community_embed::community_stage_voice_publish,
             reveal_user_dir,
             telemetry_tick,
             close_finish,

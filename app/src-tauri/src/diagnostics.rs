@@ -139,13 +139,12 @@ pub fn command_feature(command: &str) -> Feature {
         | "train_cleanup_apply"
         | "storage_usage"
         | "storage_clean"
-        | "voices_list"
-        | "consult_build" => return Feature::Other,
+        | "voices_list" => return Feature::Other,
         "publication_export_packs" | "publication_read_manifest" | "publication_read_packs" => {
             return Feature::ImportExport
         }
         "assets_install_vbcable" | "assets_uninstall_vbcable" => return Feature::Provision,
-        "consult_record_start" | "sts_default_input" => return Feature::Recording,
+        "sts_default_input" => return Feature::Recording,
         "autostart_set" | "dsp_effects" | "dsp_presets" | "dsp_preset_save"
         | "dsp_preset_delete" | "legacy_hotkey_set" => return Feature::Settings,
         _ => {}
