@@ -25,6 +25,26 @@ type CommunityProps = {
 
 const COMMUNITY_FALLBACK_URL = "https://www.mirafuwa.com/";
 
+function mapWebLocale(appLocale: string): string {
+  const lower = appLocale.toLowerCase();
+  if (lower.startsWith("zh-tw") || lower.startsWith("zh-hk") || lower.startsWith("zh-hant")) return "zh-TW";
+  if (lower.startsWith("zh")) return "zh-CN";
+  if (lower.startsWith("ja")) return "ja";
+  return "en";
+}
+
+function visibleBottomNudgeTop(): number | null {
+  const nodes = document.querySelectorAll<HTMLElement>(".nudge-in");
+  let minTop: number | null = null;
+  for (const el of nodes) {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0 && r.top > 100) {
+      minTop = minTop === null ? r.top : Math.min(minTop, r.top);
+    }
+  }
+  return minTop;
+}
+
 function hasVisibleHostDialog(): boolean {
   const nodes = document.querySelectorAll<HTMLElement>(
     '[role="dialog"], [role="alertdialog"], [aria-modal="true"], [role="menu"]',
@@ -49,15 +69,18 @@ function CommunityPageImpl({
   targetPathNonce = 0,
   overlayOpen = false,
 }: CommunityProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const webLang = mapWebLocale(locale);
   const pageActive = usePageActive();
   const [tab, setTab] = useState<CommunityTab>(() => (scrollToDownloads > 0 ? "downloads" : "community"));
   const [embedError, setEmbedError] = useState("");
   const [domModalOpen, setDomModalOpen] = useState(false);
+  const [nudgeTick, setNudgeTick] = useState(0);
   const [reloadNonce, setReloadNonce] = useState(0);
   const slotRef = useRef<HTMLDivElement | null>(null);
   const prevScrollReq = useRef(scrollToDownloads);
   const prevPathNonce = useRef(targetPathNonce);
+  const prevLang = useRef(webLang);
   const pendingForceReload = useRef(false);
   const pendingPath = useRef<string | null>(targetPath);
 
@@ -82,13 +105,29 @@ function CommunityPageImpl({
     }
   }, [targetPath, targetPathNonce]);
 
-  // Watch DOM dialogs/menus so native child webview never paints on top of host popups.
+  useEffect(() => {
+    if (prevLang.current !== webLang) {
+      prevLang.current = webLang;
+      pendingForceReload.current = true;
+      setReloadNonce((n) => n + 1);
+    }
+  }, [webLang]);
+
+  // Watch DOM dialogs/menus & bottom nudges so native child webview never paints over host UI.
   useEffect(() => {
     if (!pageActive) {
       setDomModalOpen(false);
       return;
     }
-    const check = () => setDomModalOpen(hasVisibleHostDialog());
+    let lastNudgeTop: number | null = null;
+    const check = () => {
+      setDomModalOpen(hasVisibleHostDialog());
+      const nt = visibleBottomNudgeTop();
+      if (nt !== lastNudgeTop) {
+        lastNudgeTop = nt;
+        setNudgeTick((n) => n + 1);
+      }
+    };
     check();
     const observer = new MutationObserver(check);
     observer.observe(document.body, {
@@ -111,7 +150,10 @@ function CommunityPageImpl({
       const x = rect ? Math.max(0, rect.left) : 0;
       const y = rect ? Math.max(0, rect.top) : 0;
       const width = rect ? Math.max(1, rect.width) : 1;
-      const height = rect ? Math.max(1, rect.height) : 1;
+      const nudgeTop = visible ? visibleBottomNudgeTop() : null;
+      const clampedBottom =
+        rect && nudgeTop !== null ? Math.min(rect.bottom, nudgeTop - 8) : (rect?.bottom ?? 1);
+      const height = rect ? Math.max(1, clampedBottom - y) : 1;
       const force = explicitForce || pendingForceReload.current;
       const path = visible ? pendingPath.current : null;
       if (visible) {
@@ -127,13 +169,14 @@ function CommunityPageImpl({
           visible,
           path,
           forceReload: force,
+          lang: webLang,
         });
         if (visible) setEmbedError("");
       } catch (err) {
         if (visible) setEmbedError(err instanceof Error ? err.message : String(err));
       }
     },
-    [],
+    [webLang],
   );
 
   useEffect(() => {
@@ -159,7 +202,7 @@ function CommunityPageImpl({
       ro.disconnect();
       window.removeEventListener("resize", schedule);
     };
-  }, [shouldShowWebview, reloadNonce, syncWebview]);
+  }, [shouldShowWebview, reloadNonce, nudgeTick, syncWebview]);
 
   // Always hide child webview on unmount.
   useEffect(() => {

@@ -25,7 +25,10 @@ use crate::{paths, pretrained, root_clone, AppState};
 pub const COMMUNITY_WEBVIEW_LABEL: &str = "community";
 const DEFAULT_WEB_URL: &str = "https://www.mirafuwa.com";
 const DEFAULT_SITE_API_URL: &str = "https://api.mirafuwa.com";
-const HUB_SOURCE: &str = "github:mirafuwa/rvc-fabric";
+const HUB_SOURCES: &[&str] = &[
+    "github:mirafuwa/rvc-fabric",
+    "github:turing-mirror/rvc-fabric",
+];
 
 /// Exact `window.__MIRAFUWA_HOST__` contract matching `Mirafuwa-Web/app/lib/hostBridge.ts`.
 const BRIDGE_INIT_SCRIPT: &str = r#"(function () {
@@ -127,11 +130,16 @@ struct EmbedRuntime {
 }
 
 static RUNTIME: OnceLock<Mutex<EmbedRuntime>> = OnceLock::new();
+static SYNC_LOCK: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
 static STAGED_DRAFT: OnceLock<Mutex<Option<Value>>> = OnceLock::new();
 static ACTIVE_INSTALLS: OnceLock<Mutex<HashMap<i64, ActiveInstall>>> = OnceLock::new();
 
 fn runtime() -> &'static Mutex<EmbedRuntime> {
     RUNTIME.get_or_init(|| Mutex::new(EmbedRuntime::default()))
+}
+
+fn sync_lock() -> &'static tokio::sync::Mutex<()> {
+    SYNC_LOCK.get_or_init(|| tokio::sync::Mutex::new(()))
 }
 
 fn staged_draft() -> &'static Mutex<Option<Value>> {
@@ -203,35 +211,42 @@ async fn resolve_hub_path() -> String {
     }
     let resolved = async {
         let api = site_api_base_url().ok()?;
-        let mut url = api.join("/site/works/resolve").ok()?;
-        url.query_pairs_mut().append_pair("source", HUB_SOURCE);
         let client = async_http(5).ok()?;
-        let resp = client.get(url).send().await.ok()?;
-        if !resp.status().is_success() {
-            return None;
-        }
-        let body: Value = resp
-            .text()
-            .await
-            .ok()
-            .and_then(|t| serde_json::from_str(&t).ok())?;
-        if let Some(path) = body
-            .get("path")
-            .or_else(|| body.pointer("/data/path"))
-            .and_then(Value::as_str)
-            .filter(|p| p.starts_with('/'))
-        {
-            return Some(path.to_string());
-        }
-        if let Some(id) = body
-            .get("workId")
-            .or_else(|| body.get("id"))
-            .or_else(|| body.pointer("/data/id"))
-            .or_else(|| body.pointer("/work/id"))
-            .and_then(Value::as_i64)
-            .filter(|id| *id > 0)
-        {
-            return Some(format!("/w/{id}"));
+        for source in HUB_SOURCES {
+            let mut url = api.join("/v1/community/site/works/resolve").ok()?;
+            url.query_pairs_mut().append_pair("source", source);
+            let Ok(resp) = client.get(url).send().await else {
+                continue;
+            };
+            if !resp.status().is_success() {
+                continue;
+            }
+            let Some(body) = resp
+                .text()
+                .await
+                .ok()
+                .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+            else {
+                continue;
+            };
+            if let Some(path) = body
+                .get("path")
+                .or_else(|| body.pointer("/data/path"))
+                .and_then(Value::as_str)
+                .filter(|p| p.starts_with('/'))
+            {
+                return Some(format!("{path}?tab=related"));
+            }
+            if let Some(id) = body
+                .get("workId")
+                .or_else(|| body.get("id"))
+                .or_else(|| body.pointer("/data/id"))
+                .or_else(|| body.pointer("/work/id"))
+                .and_then(Value::as_i64)
+                .filter(|id| *id > 0)
+            {
+                return Some(format!("/w/{id}?tab=related"));
+            }
         }
         None
     }
@@ -290,17 +305,33 @@ pub fn build_embed_url(base: &Url, target_path: &str, sso_code: Option<&str>) ->
     Ok(url)
 }
 
-async fn resolve_initial_url(target_path: &str, use_sso: bool) -> Result<(Url, bool), String> {
+fn append_embed_lang(mut url: Url, lang: Option<&str>) -> Url {
+    if let Some(code) = lang.map(str::trim).filter(|s| !s.is_empty()) {
+        if !url.query_pairs().any(|(k, _)| k == "lang") {
+            url.query_pairs_mut().append_pair("lang", code);
+        }
+    }
+    url
+}
+
+async fn resolve_initial_url(
+    target_path: &str,
+    use_sso: bool,
+    lang: Option<&str>,
+) -> Result<(Url, bool), String> {
     let base = web_base_url()?;
     if use_sso {
         if let Some(token) = crate::community_account::signed_in_token().await {
             if let Some(code) = request_sso_code(&token).await {
-                return Ok((build_embed_url(&base, target_path, Some(&code))?, true));
+                let u = append_embed_lang(build_embed_url(&base, target_path, Some(&code))?, lang);
+                return Ok((u, true));
             }
-            return Ok((build_embed_url(&base, target_path, None)?, true));
+            let u = append_embed_lang(build_embed_url(&base, target_path, None)?, lang);
+            return Ok((u, true));
         }
     }
-    Ok((build_embed_url(&base, target_path, None)?, false))
+    let u = append_embed_lang(build_embed_url(&base, target_path, None)?, lang);
+    Ok((u, false))
 }
 
 fn origin_matches(a: &Url, b: &Url) -> bool {
@@ -320,7 +351,9 @@ pub async fn community_webview_sync(
     visible: bool,
     path: Option<String>,
     force_reload: Option<bool>,
+    lang: Option<String>,
 ) -> Result<Value, crate::diagnostics::CommandError> {
+    let _sync_guard = sync_lock().lock().await;
     let result: Result<Value, String> = async {
         let existing = app.get_webview(COMMUNITY_WEBVIEW_LABEL);
         if !visible {
@@ -364,7 +397,7 @@ pub async fn community_webview_sync(
                 path.is_some() && rt.last_target_path.as_deref() != Some(target_path.as_str())
             };
             if reload || path_changed {
-                let (url, signed_in) = resolve_initial_url(&target_path, reload).await?;
+                let (url, signed_in) = resolve_initial_url(&target_path, reload, lang.as_deref()).await?;
                 {
                     let mut rt = runtime().lock().unwrap_or_else(|e| e.into_inner());
                     rt.last_target_path = Some(target_path.clone());
@@ -378,7 +411,7 @@ pub async fn community_webview_sync(
             return Ok(json!({ "ok": true, "visible": true, "created": true, "path": target_path }));
         }
 
-        let (url, signed_in) = resolve_initial_url(&target_path, true).await?;
+        let (url, signed_in) = resolve_initial_url(&target_path, true, lang.as_deref()).await?;
         let web_base = web_base_url()?;
         let account_base = crate::community_account::account_base().ok();
         let opener_app = app.clone();
