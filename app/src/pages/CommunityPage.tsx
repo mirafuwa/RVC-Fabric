@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, memo } from "react";
-import { usePageActive } from "mirafuwa-ui";
+import { SearchBox, usePageActive } from "mirafuwa-ui";
 import { invoke } from "../lib/invoke";
 import { openExternal } from "../lib/external";
 import { Btn, PagePad } from "../components/ui";
@@ -73,6 +73,7 @@ function CommunityPageImpl({
   const webLang = mapWebLocale(locale);
   const pageActive = usePageActive();
   const [tab, setTab] = useState<CommunityTab>(() => (scrollToDownloads > 0 ? "downloads" : "community"));
+  const [searchQuery, setSearchQuery] = useState("");
   const [embedError, setEmbedError] = useState("");
   const [domModalOpen, setDomModalOpen] = useState(false);
   const [nudgeTick, setNudgeTick] = useState(0);
@@ -265,9 +266,21 @@ function CommunityPageImpl({
     }
   };
 
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = searchQuery.trim();
+    pendingPath.current = q ? `/search?q=${encodeURIComponent(q)}` : "/";
+    setTab("community");
+    setReloadNonce((n) => n + 1);
+  };
+
   return (
     <div className="h-full flex flex-col min-h-0">
-      <div className="shrink-0 flex items-center justify-between gap-3 px-6 py-3">
+      <div
+        className={`shrink-0 flex items-center justify-between gap-3 px-6 py-3 ${
+          tab === "community" ? "w-full max-w-[1200px] mx-auto" : ""
+        }`}
+      >
         <SegmentControl<CommunityTab>
           role="tablist"
           value={tab}
@@ -277,7 +290,12 @@ function CommunityPageImpl({
             { id: "downloads", label: t("s.1252c81119") },
           ]}
         />
-        <div className="flex items-center gap-2">
+        {tab === "community" ? (
+          <form onSubmit={handleSearchSubmit} className="min-w-0 flex-1 max-w-[360px]">
+            <SearchBox full value={searchQuery} onChange={setSearchQuery} />
+          </form>
+        ) : null}
+        <div className="flex items-center gap-2 shrink-0">
           <CommunityActions auth={auth} />
           <Btn onClick={handleRefresh} disabled={loading}>
             {loading ? t("s.d47379f917") : t("s.38108eaa1d")}
