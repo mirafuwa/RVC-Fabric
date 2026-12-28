@@ -12,8 +12,7 @@ name = "app_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-# TODO(cutover-git-deps): switch to git = "https://github.com/mirafuwa/mirafuwa-app-protocol.git", rev = "5b0e039"
-mirafuwa-app-protocol = { path = "../../../trm-app-protocol", features = ["codegen"] }
+mirafuwa-app-protocol = { git = "https://github.com/mirafuwa/mirafuwa-app-protocol.git", rev = "5b0e0390e07d5fa86950e650d4574f9728737582", features = ["codegen"] }
 tauri-build = { version = "2", features = [] }
 
 [[bin]]
@@ -25,10 +24,8 @@ name = "catalog-check"
 path = "src/bin/catalog-check.rs"
 
 [dependencies]
-# TODO(cutover-git-deps): switch to git = "https://github.com/mirafuwa/fabric-diagnostics.git", rev = "0ebce9a"
-fabric-diagnostics = { path = "../../../fabric-diagnostics" }
-# TODO(cutover-git-deps): switch to git = "https://github.com/mirafuwa/mirafuwa-app-protocol.git", rev = "5b0e039"
-mirafuwa-app-protocol = { path = "../../../trm-app-protocol", features = ["lan", "lan-tls"] }
+fabric-diagnostics = { git = "https://github.com/mirafuwa/fabric-diagnostics.git", rev = "0ebce9a88ccfb50b98c9455b41b4bee1773f4c9e" }
+mirafuwa-app-protocol = { git = "https://github.com/mirafuwa/mirafuwa-app-protocol.git", rev = "5b0e0390e07d5fa86950e650d4574f9728737582", features = ["lan", "lan-tls"] }
 fabric-audio = { path = "../audio-core" }
 rtrb = "=0.4.0"
 tauri = { version = "2", features = ["protocol-asset", "tray-icon", "image-png", "unstable"] }
