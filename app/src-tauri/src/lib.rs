@@ -4041,6 +4041,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(community_embed::bridge_plugin())
         // OTA strategy A: serve the UI through fabric:// so the frontend/ dir
         // next to the exe can replace the shipped UI without a new exe.
         .register_uri_scheme_protocol(ui_assets::SCHEME, |ctx, req| {

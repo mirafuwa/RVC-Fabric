@@ -39,28 +39,43 @@ const BRIDGE_INIT_SCRIPT: &str = r#"(function () {
   }
   window.__MIRAFUWA_HOST__ = Object.freeze({
     getInstalledState: function (workIds) {
-      return invokeCmd("community_bridge_installed_state", {
+      return invokeCmd("plugin:mirafuwa-bridge|community_bridge_installed_state", {
         workIds: Array.isArray(workIds) ? workIds : []
       });
     },
     installWork: function (input) {
-      return invokeCmd("community_bridge_install_work", {
+      return invokeCmd("plugin:mirafuwa-bridge|community_bridge_install_work", {
         payload: input || {}
       });
     },
     useWork: function (workId) {
-      return invokeCmd("community_bridge_use_work", {
+      return invokeCmd("plugin:mirafuwa-bridge|community_bridge_use_work", {
         workId: Number(workId)
       });
     },
     openPublishWithDraft: function () {
-      return invokeCmd("community_bridge_take_publish_draft", {});
+      return invokeCmd("plugin:mirafuwa-bridge|community_bridge_take_publish_draft", {});
     },
     attachDiagnostics: function () {
-      return invokeCmd("community_bridge_diagnostics", {});
+      return invokeCmd("plugin:mirafuwa-bridge|community_bridge_diagnostics", {});
     }
   });
 })();"#;
+
+/// Inlined Tauri v2 plugin exposing strictly the 5 host-bridge commands to the
+/// remote `"community"` child webview (governed by `capabilities/community.json`)
+/// without activating app-wide `AppManifest` ACL mode on local `"main"` commands.
+pub fn bridge_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    tauri::plugin::Builder::new("mirafuwa-bridge")
+        .invoke_handler(tauri::generate_handler![
+            community_bridge_installed_state,
+            community_bridge_install_work,
+            community_bridge_use_work,
+            community_bridge_take_publish_draft,
+            community_bridge_diagnostics,
+        ])
+        .build()
+}
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
