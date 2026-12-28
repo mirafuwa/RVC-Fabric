@@ -43,11 +43,11 @@ NVIDIA 显卡使用 CUDA 加速，AMD 和 Intel 显卡使用 DirectML 加速。�
 
 | 平台 | 账号 |
 | --- | --- |
-| 哔哩哔哩 | [图灵镜](https://space.bilibili.com/3546871148579062) |
-| 抖音 | [图灵镜](https://v.douyin.com/6NxXcrKK9cc) |
-| 小红书 | [图灵镜](https://www.xiaohongshu.com/user/profile/65f56bf1000000000b00e094) |
-| YouTube | [图灵镜](https://www.youtube.com/@TuringMirror) |
-| QQ 群 | 图灵镜社区，群号 1077458748 |
+| 哔哩哔哩 | [Mirafuwa](https://space.bilibili.com/3546871148579062) |
+| 抖音 | [Mirafuwa](https://v.douyin.com/6NxXcrKK9cc) |
+| 小红书 | [Mirafuwa](https://www.xiaohongshu.com/user/profile/65f56bf1000000000b00e094) |
+| YouTube | [Mirafuwa](https://www.youtube.com/@Mirafuwa) |
+| QQ 群 | Mirafuwa 闲聊群，群号 1077458748 |
 
 <details>
 <summary>QQ 群二维码</summary>

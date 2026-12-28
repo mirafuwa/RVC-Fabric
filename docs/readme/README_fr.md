@@ -43,11 +43,11 @@ Les cartes graphiques NVIDIA utilisent l’accélération CUDA, tandis que les c
 
 | Plateforme | Compte |
 | --- | --- |
-| Bilibili | [Turing Mirror](https://space.bilibili.com/3546871148579062) |
-| Douyin | [Turing Mirror](https://v.douyin.com/6NxXcrKK9cc) |
-| RedNote | [Turing Mirror](https://www.xiaohongshu.com/user/profile/65f56bf1000000000b00e094) |
-| YouTube | [Turing Mirror](https://www.youtube.com/@TuringMirror) |
-| Groupe QQ | Communauté Turing Mirror, numéro de groupe 1077458748 |
+| Bilibili | [Mirafuwa](https://space.bilibili.com/3546871148579062) |
+| Douyin | [Mirafuwa](https://v.douyin.com/6NxXcrKK9cc) |
+| RedNote | [Mirafuwa](https://www.xiaohongshu.com/user/profile/65f56bf1000000000b00e094) |
+| YouTube | [Mirafuwa](https://www.youtube.com/@Mirafuwa) |
+| Groupe QQ | Communauté Mirafuwa, numéro de groupe 1077458748 |
 
 <details>
 <summary>Code QR du groupe QQ</summary>

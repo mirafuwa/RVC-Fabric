@@ -43,11 +43,11 @@ RVC Fabric представляет собой программу для Windows
 
 | Платформа | Аккаунт |
 | --- | --- |
-| Билибили | [图灵镜](https://space.bilibili.com/3546871148579062) |
-| Доуинь | [图灵镜](https://v.douyin.com/6NxXcrKK9cc) |
-| Сяохуншу | [图灵镜](https://www.xiaohongshu.com/user/profile/65f56bf1000000000b00e094) |
-| YouTube | [图灵镜](https://www.youtube.com/@TuringMirror) |
-| Группа QQ | Сообщество 图灵镜, номер группы 1077458748 |
+| Билибили | [Mirafuwa](https://space.bilibili.com/3546871148579062) |
+| Доуинь | [Mirafuwa](https://v.douyin.com/6NxXcrKK9cc) |
+| Сяохуншу | [Mirafuwa](https://www.xiaohongshu.com/user/profile/65f56bf1000000000b00e094) |
+| YouTube | [Mirafuwa](https://www.youtube.com/@Mirafuwa) |
+| Группа QQ | Сообщество Mirafuwa, номер группы 1077458748 |
 
 <details>
 <summary>QR-код группы QQ</summary>

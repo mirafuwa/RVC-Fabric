@@ -43,11 +43,11 @@ NVIDIA graphics cards use CUDA acceleration, while AMD and Intel graphics cards 
 
 | Platform | Account |
 | --- | --- |
-| Bilibili | [Turing Mirror](https://space.bilibili.com/3546871148579062) |
-| Douyin | [Turing Mirror](https://v.douyin.com/6NxXcrKK9cc) |
-| RedNote | [Turing Mirror](https://www.xiaohongshu.com/user/profile/65f56bf1000000000b00e094) |
-| YouTube | [Turing Mirror](https://www.youtube.com/@TuringMirror) |
-| QQ group | Turing Mirror community, group number 1077458748 |
+| Bilibili | [Mirafuwa](https://space.bilibili.com/3546871148579062) |
+| Douyin | [Mirafuwa](https://v.douyin.com/6NxXcrKK9cc) |
+| RedNote | [Mirafuwa](https://www.xiaohongshu.com/user/profile/65f56bf1000000000b00e094) |
+| YouTube | [Mirafuwa](https://www.youtube.com/@Mirafuwa) |
+| QQ group | Mirafuwa community, group number 1077458748 |
 
 <details>
 <summary>QQ group QR code</summary>
