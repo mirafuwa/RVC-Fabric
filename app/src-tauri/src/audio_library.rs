@@ -1199,7 +1199,7 @@ pub async fn audio_library_get(
 
 #[tauri::command]
 pub async fn audio_library_pick(
-    window: tauri::WebviewWindow,
+    window: tauri::Window,
     kind: String,
 ) -> Result<Vec<String>, crate::diagnostics::CommandError> {
     let result: Result<_, String> = async {
@@ -1233,7 +1233,7 @@ pub async fn audio_library_pick(
 
 #[tauri::command]
 pub async fn audio_library_pick_replacement(
-    window: tauri::WebviewWindow,
+    window: tauri::Window,
     kind: String,
 ) -> Result<Option<String>, crate::diagnostics::CommandError> {
     let result: Result<_, String> = async {
@@ -1589,7 +1589,7 @@ pub fn audio_library_grant_asset(
 
 #[tauri::command]
 pub async fn audio_library_export(
-    window: tauri::WebviewWindow,
+    window: tauri::Window,
     state: State<'_, Mutex<crate::AppState>>,
     entry_id: String,
     start: f64,

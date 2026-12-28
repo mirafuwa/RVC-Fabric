@@ -345,7 +345,7 @@ impl Application for AudioApp {
         Ok(json!({"path":path}))
     }
     fn ui_attach(&self) -> ApiResult {
-        if let Some(win) = self.app.get_webview_window("main") {
+        if let Some(win) = self.app.get_window("main") {
             win.hide().map_err(|e| ApiError::new("window_failed", e))?;
         }
         Ok(json!({}))
@@ -564,9 +564,11 @@ pub fn main_url() -> String {
     }
 }
 pub fn show_window(app: &AppHandle) {
-    if let Some(win) = app.get_webview_window("main") {
-        if win.url().ok().is_some_and(|url| url.scheme() == "about") {
-            let _ = win.navigate(main_url().parse().expect("UI URL"));
+    if let Some(win) = app.get_window("main") {
+        if let Some(wv) = app.get_webview("main") {
+            if wv.url().ok().is_some_and(|url| url.scheme() == "about") {
+                let _ = wv.navigate(main_url().parse().expect("UI URL"));
+            }
         }
         crate::window_watch::rescue(&win);
         let _ = win.set_focus();

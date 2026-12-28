@@ -1265,7 +1265,7 @@ pub fn unbind_index(root: &Path, model_dir: &str, index_path: &str) -> Result<Va
     list_index_bindings(root, model_dir)
 }
 
-pub fn pick_index_file(win: Option<&tauri::WebviewWindow>) -> Option<String> {
+pub fn pick_index_file(win: Option<&tauri::Window>) -> Option<String> {
     crate::shell_extras::dialog_on(win)
         .add_filter(crate::i18n::t("s.dc66c55a2e"), &["index"])
         .add_filter(crate::i18n::t("s.778fc8f994"), &["*"])
@@ -1713,7 +1713,7 @@ pub fn delete_profile(root: &Path, model_dir: &str, profile_id: &str) -> Result<
 }
 
 pub fn import_profile(
-    win: Option<&tauri::WebviewWindow>,
+    win: Option<&tauri::Window>,
     root: &Path,
     model_dir: &str,
 ) -> Result<Value, String> {
@@ -1769,7 +1769,7 @@ pub fn import_profile(
 }
 
 pub fn export_active_profile(
-    win: Option<&tauri::WebviewWindow>,
+    win: Option<&tauri::Window>,
     root: &Path,
     model_dir: &str,
 ) -> Result<Value, String> {
@@ -1812,7 +1812,7 @@ pub fn export_active_profile(
 // import / delete / open / promote
 // ---------------------------------------------------------------------------
 
-pub fn pick_import_files(win: Option<&tauri::WebviewWindow>) -> Vec<String> {
+pub fn pick_import_files(win: Option<&tauri::Window>) -> Vec<String> {
     crate::shell_extras::dialog_on(win)
         .add_filter(crate::i18n::t("s.c4301894a2"), &["pth", "index", "zip"])
         .add_filter(crate::i18n::t("s.778fc8f994"), &["*"])
@@ -2331,7 +2331,7 @@ pub fn export_model(root: &Path, model_dir: &str, dest: &Path) -> Result<(), Str
 
 #[tauri::command]
 pub async fn voices_export_model(
-    window: tauri::WebviewWindow,
+    window: tauri::Window,
     state: tauri::State<'_, std::sync::Mutex<crate::AppState>>,
     model_dir: String,
 ) -> Result<Option<String>, crate::diagnostics::CommandError> {
@@ -2511,7 +2511,7 @@ pub fn cover_to_data_url(src: &str) -> Result<String, String> {
 
 /// 选一张图给封面用。选择成功当场放行 asset 协议 —— webview 要把它画进
 /// canvas 里。
-pub fn pick_cover_image(win: Option<&tauri::WebviewWindow>) -> Option<String> {
+pub fn pick_cover_image(win: Option<&tauri::Window>) -> Option<String> {
     let picked = crate::shell_extras::dialog_on(win)
         .add_filter(
             crate::i18n::t("s.be8da62ea1"),

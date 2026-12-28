@@ -133,7 +133,7 @@ fn clamp_overlay_axis(position: i32, origin: i32, extent: u32, length: u32) -> i
 
 /// Resize only the invoking overlay. The work area is in physical pixels;
 /// resize first, then keep the expanded window inside its current monitor.
-pub fn resize_overlay(win: &tauri::WebviewWindow, audio_active: bool) -> Result<(), String> {
+pub fn resize_overlay(win: &tauri::Window, audio_active: bool) -> Result<(), String> {
     if win.label() != "tool-overlay" {
         return Err("overlay_window_required".into());
     }
@@ -195,7 +195,7 @@ fn url_for(kind: &str) -> String {
 /// 那儿有完整的高度和滚动，也是主窗口唯一的入口。工具窗口只负责把人带过去。
 pub fn focus_main_downloads(app: &AppHandle, reason: &str, filter: &str) -> Result<(), String> {
     let main = app
-        .get_webview_window("main")
+        .get_window("main")
         .ok_or_else(|| crate::i18n::t("s.toolMainWindowGone"))?;
     let _ = main.unminimize();
     let _ = main.show();
@@ -211,7 +211,7 @@ pub fn focus_main_downloads(app: &AppHandle, reason: &str, filter: &str) -> Resu
 /// 工具窗口点「查看说明」：把主窗口叫到前面并跳到说明页对应段。
 pub fn focus_main_help(app: &AppHandle, section: &str) -> Result<(), String> {
     let main = app
-        .get_webview_window("main")
+        .get_window("main")
         .ok_or_else(|| crate::i18n::t("s.toolMainWindowGone"))?;
     let _ = main.unminimize();
     let _ = main.show();
@@ -224,7 +224,7 @@ pub fn focus_main_help(app: &AppHandle, section: &str) -> Result<(), String> {
 /// Bring the main window forward and show the active audio list.
 pub fn focus_main_audio(app: &AppHandle) -> Result<(), String> {
     let main = app
-        .get_webview_window("main")
+        .get_window("main")
         .ok_or_else(|| crate::i18n::t("s.toolMainWindowGone"))?;
     let _ = main.unminimize();
     let _ = main.show();
@@ -239,7 +239,7 @@ pub fn open(app: &AppHandle, kind: &str) -> Result<(), String> {
 
     // 已经开着就拉到前面。unminimize 要在 show 之前 —— 一个最小化的窗口
     // 光 show 是不会回到屏幕上的，用户看到的就是「点了没反应」。
-    if let Some(win) = app.get_webview_window(&label) {
+    if let Some(win) = app.get_window(&label) {
         let _ = win.unminimize();
         let _ = win.show();
         let _ = win.set_focus();
@@ -296,26 +296,27 @@ pub fn open(app: &AppHandle, kind: &str) -> Result<(), String> {
 
     // `.center()` 居的是**主显示器**的中。用户把主窗口拖到副屏上用的时候，
     // 工具窗口会开到另一块屏上去 —— 点了按钮，什么都没看见。
+    let win_handle = win.as_ref().window();
     if !sp.overlay {
-        if let Some(main) = app.get_webview_window("main") {
-            crate::window_watch::place_next_to(&win, &main);
+        if let Some(main) = app.get_window("main") {
+            crate::window_watch::place_next_to(&win_handle, &main);
         }
     }
 
     if sp.overlay {
         // 透明窗到此为止：不裁系统圆角（那条路会让窗口变回不透明），也不需要
         // 监听尺寸变化——它不可拉伸。位置由用户拖，下次从配置里读回来。
-        restore_overlay_pos(&win);
-        watch_overlay_pos(&win);
+        restore_overlay_pos(&win_handle);
+        watch_overlay_pos(&win_handle);
         return Ok(());
     }
 
-    crate::window_watch::round_corners(&win);
+    crate::window_watch::round_corners(&win_handle);
     // 和主窗口一样：改完大小要重新裁圆角（Win10 兜底那条路）。
     // 这个回调跑在 UI 线程上，里面只能做「标记 + 返回」这类立刻结束的事——
     // 任何会等别的线程/进程的调用都会把整个软件卡死，参见 window_watch 里
     // 那段关于 force_repaint 的注释。
-    let w = win.clone();
+    let w = win_handle.clone();
     win.on_window_event(move |event| {
         if matches!(
             event,
@@ -342,7 +343,7 @@ pub fn open(app: &AppHandle, kind: &str) -> Result<(), String> {
 /// 一次拖拽能有上百次写。
 const OVERLAY_SAVE_MS: u128 = 400;
 
-fn restore_overlay_pos(win: &tauri::WebviewWindow) {
+fn restore_overlay_pos(win: &tauri::Window) {
     let cfg = crate::config::read(&crate::paths::product_root());
     let (x, y) = (
         cfg.get("overlay_x").and_then(|v| v.as_i64()),
@@ -353,7 +354,7 @@ fn restore_overlay_pos(win: &tauri::WebviewWindow) {
     }
 }
 
-fn watch_overlay_pos(win: &tauri::WebviewWindow) {
+fn watch_overlay_pos(win: &tauri::Window) {
     use std::time::Instant;
     let w = win.clone();
     let last = Mutex::new(Instant::now());

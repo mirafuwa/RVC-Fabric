@@ -34,7 +34,7 @@ fn emit(app: &AppHandle, payload: Value) {
     let _ = app.emit("ckpt-progress", payload);
 }
 
-pub fn pick(win: Option<&tauri::WebviewWindow>, kind: &str) -> Option<String> {
+pub fn pick(win: Option<&tauri::Window>, kind: &str) -> Option<String> {
     let d = crate::shell_extras::dialog_on(win);
     match kind {
         "folder" => d

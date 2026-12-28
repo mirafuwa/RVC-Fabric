@@ -34,7 +34,7 @@ unsafe fn client_bounds(hwnd: HWND) -> RECT {
 }
 
 fn on_ui<T: Send + 'static>(
-    win: &WebviewWindow,
+    win: &Window,
     check: impl FnOnce(HWND) -> T + Send + 'static,
 ) -> T {
     let (tx, rx) = mpsc::channel();
@@ -77,7 +77,7 @@ fn tool_frame_from_worker_frame_geometry_and_main_window() {
                     std::env::temp_dir().join(format!("mirafuwa-frame-test-{}", std::process::id())),
                 )
                 .build()?;
-                let w = win.clone();
+                let w = win.as_ref().window();
                 win.on_window_event(move |event| {
                     if matches!(
                         event,
@@ -89,8 +89,8 @@ fn tool_frame_from_worker_frame_geometry_and_main_window() {
                 });
                 Ok::<_, tauri::Error>(win)
             };
-            let main = make("frame-main")?;
-            let worker = make("frame-worker")?;
+            let main = make("frame-main")?.as_ref().window();
+            let worker = make("frame-worker")?.as_ref().window();
             round_corners(&main);
             let handle = app.handle().clone();
             std::thread::spawn(move || {

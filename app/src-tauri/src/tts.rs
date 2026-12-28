@@ -99,7 +99,7 @@ pub fn out_dir_for(root: &Path, use_rvc: bool) -> PathBuf {
 /// 让用户挑一个输出目录，挑完记进配置。返回 `None` 表示他取消了。
 pub fn pick_output(
     root: &Path,
-    win: Option<&tauri::WebviewWindow>,
+    win: Option<&tauri::Window>,
     use_rvc: bool,
 ) -> Option<String> {
     let title = crate::i18n::t("s.cb12ce77e7");

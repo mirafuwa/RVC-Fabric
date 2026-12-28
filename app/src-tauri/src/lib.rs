@@ -641,7 +641,7 @@ async fn cover_resolve_many(
 /// referenced by path and decoded by the webview on its own time — a huge
 /// image merely loads slowly, it cannot break anything.
 #[tauri::command]
-fn pick_wallpaper(window: tauri::WebviewWindow) -> Option<String> {
+fn pick_wallpaper(window: tauri::Window) -> Option<String> {
     let picked = crate::shell_extras::dialog_on(Some(&window))
         .add_filter(
             crate::i18n::t("s.be8da62ea1"),
@@ -1148,7 +1148,7 @@ fn pretrained_list(
 }
 
 #[tauri::command]
-fn pretrained_pick_files(window: tauri::WebviewWindow, mode: String) -> Value {
+fn pretrained_pick_files(window: tauri::Window, mode: String) -> Value {
     let dialog = crate::shell_extras::dialog_on(Some(&window));
     match mode.as_str() {
         "zip" => {
@@ -1248,7 +1248,7 @@ fn open_community_path(
 ) -> Result<(), diagnostics::CommandError> {
     let result = (|| -> Result<(), String> {
         let main = app
-            .get_webview_window("main")
+            .get_window("main")
             .ok_or_else(|| i18n::t("s.toolMainWindowGone"))?;
         main.unminimize().map_err(|e| e.to_string())?;
         main.show().map_err(|e| e.to_string())?;
@@ -1383,7 +1383,7 @@ async fn tools_open(app: AppHandle, kind: String) -> Result<(), crate::diagnosti
 
 #[tauri::command]
 async fn overlay_audio_layout(
-    window: tauri::WebviewWindow,
+    window: tauri::Window,
     active: bool,
 ) -> Result<(), crate::diagnostics::CommandError> {
     let result: Result<_, String> = async {
@@ -1780,7 +1780,7 @@ fn separate_status(
 /// 「标题栏变灰 + 点父窗口时对话框闪动」把这件事讲明白。
 #[tauri::command]
 fn separate_pick(
-    window: tauri::WebviewWindow,
+    window: tauri::Window,
     dir: bool,
     input_folder: Option<bool>,
 ) -> Option<String> {
@@ -2024,7 +2024,7 @@ async fn sts_status(
 
 #[tauri::command]
 fn sts_pick_input(
-    window: tauri::WebviewWindow,
+    window: tauri::Window,
     state: State<'_, Mutex<AppState>>,
     folder: bool,
 ) -> Option<String> {
@@ -2037,7 +2037,7 @@ fn sts_pick_input(
 
 #[tauri::command]
 fn sts_pick_output(
-    window: tauri::WebviewWindow,
+    window: tauri::Window,
     state: State<'_, Mutex<AppState>>,
 ) -> Option<String> {
     let p = sts::pick_output(Some(&window))?;
@@ -2099,7 +2099,7 @@ fn install_on_hdd(state: State<'_, Mutex<AppState>>) -> bool {
 
 #[tauri::command]
 fn sts_pick_record_dir(
-    window: tauri::WebviewWindow,
+    window: tauri::Window,
     state: State<'_, Mutex<AppState>>,
 ) -> Option<String> {
     let p = sts::pick_record_dir(Some(&window))?;
@@ -2525,7 +2525,7 @@ fn tts_reveal(
 /// 不传的话对话框会认错父窗口，把工具窗挤到后台去。
 #[tauri::command]
 fn tts_pick_output(
-    window: tauri::WebviewWindow,
+    window: tauri::Window,
     state: State<'_, Mutex<AppState>>,
     use_rvc: bool,
 ) -> Result<Option<String>, crate::diagnostics::CommandError> {
@@ -2630,7 +2630,7 @@ fn train_status(
 
 /// 选数据集目录。原生对话框要主线程。
 #[tauri::command]
-fn train_pick_dataset(window: tauri::WebviewWindow) -> Option<String> {
+fn train_pick_dataset(window: tauri::Window) -> Option<String> {
     let picked = crate::shell_extras::dialog_on(Some(&window))
         .set_title(crate::i18n::t("s.612dddefc4"))
         .pick_folder()
@@ -2643,7 +2643,7 @@ fn train_pick_dataset(window: tauri::WebviewWindow) -> Option<String> {
 
 /// 选训好的音色放哪。原生对话框要主线程。
 #[tauri::command]
-fn train_pick_output_dir(window: tauri::WebviewWindow) -> Option<String> {
+fn train_pick_output_dir(window: tauri::Window) -> Option<String> {
     let picked = crate::shell_extras::dialog_on(Some(&window))
         .set_title(crate::i18n::t("s.trainOutPick"))
         .pick_folder()
@@ -2734,7 +2734,7 @@ fn train_cancel() {
 }
 
 #[tauri::command]
-fn ckpt_pick(window: tauri::WebviewWindow, kind: Option<String>) -> Option<String> {
+fn ckpt_pick(window: tauri::Window, kind: Option<String>) -> Option<String> {
     ckpt::pick(Some(&window), kind.as_deref().unwrap_or("pth"))
 }
 
@@ -3283,7 +3283,7 @@ async fn voices_index_use(
 
 #[tauri::command]
 fn voices_index_bind(
-    window: tauri::WebviewWindow,
+    window: tauri::Window,
     state: State<'_, Mutex<AppState>>,
     model_dir: String,
     index_src: Option<String>,
@@ -3375,7 +3375,7 @@ fn voices_profile_delete(
 
 #[tauri::command]
 fn voices_profile_import(
-    window: tauri::WebviewWindow,
+    window: tauri::Window,
     state: State<'_, Mutex<AppState>>,
     model_dir: String,
 ) -> Result<Value, crate::diagnostics::CommandError> {
@@ -3388,7 +3388,7 @@ fn voices_profile_import(
 
 #[tauri::command]
 fn voices_profile_export(
-    window: tauri::WebviewWindow,
+    window: tauri::Window,
     state: State<'_, Mutex<AppState>>,
     model_dir: String,
 ) -> Result<Value, crate::diagnostics::CommandError> {
@@ -3401,7 +3401,7 @@ fn voices_profile_export(
 
 #[tauri::command]
 async fn voices_import(
-    window: tauri::WebviewWindow,
+    window: tauri::Window,
     state: State<'_, Mutex<AppState>>,
     paths: Option<Vec<String>>,
     current_model_dir: Option<String>,
@@ -3463,7 +3463,7 @@ fn voices_rename(
 
 /// 选一张图给「更换封面」用。返回绝对路径或 null（取消）。
 #[tauri::command]
-fn voices_pick_cover(window: tauri::WebviewWindow) -> Option<String> {
+fn voices_pick_cover(window: tauri::Window) -> Option<String> {
     voices::pick_cover_image(Some(&window))
 }
 
@@ -3761,13 +3761,14 @@ fn create_main_window(app: &mut tauri::App) -> Result<(), tauri::Error> {
     // `.center()` 只认主显示器。多显示器的人主屏未必是他正在看的那
     // 块，窗口连同任务栏按钮一起去了另一块屏，这头看起来就跟没启动
     // 一样。摆到光标所在的屏上。
+    let main_win = main_window.as_ref().window();
     if !headless {
-        window_watch::place_on_active_monitor(&main_window);
+        window_watch::place_on_active_monitor(&main_win);
     }
     // 无边框窗口默认是直角的，Win11 上跟系统其他窗口格格不入。
-    window_watch::round_corners(&main_window);
+    window_watch::round_corners(&main_win);
     if !headless {
-        window_watch::report_and_rescue(&main_window, &crate::i18n::t("s.ad667e5e16"));
+        window_watch::report_and_rescue(&main_win, &crate::i18n::t("s.ad667e5e16"));
     }
     Ok(())
 }
@@ -3892,7 +3893,7 @@ fn watch_blank_window(h: AppHandle) {
             );
             let _ = h.emit("app://ui-stalled", ());
         }
-        if let Some(w) = h.get_webview_window("main") {
+        if let Some(w) = h.get_window("main") {
             // 只记录，不动窗口 —— 除非界面根本没挂起来。
             //
             // 这条 12 秒后的体检本来是给白屏用的：窗口在、但用户
@@ -4030,7 +4031,7 @@ pub fn run() {
                 return;
             }
             logging::shell_log!("检测到重复启动（argv={argv:?} cwd={cwd}），聚焦现有窗口");
-            if app.get_webview_window("main").is_none() {
+            if app.get_window("main").is_none() {
                 return;
             }
             // rescue 的注释写着「只在有理由相信窗口不见了不是用户的意思时调用」。
@@ -4341,7 +4342,7 @@ fn diagnostic_navigate(
             return Err(i18n::t("s.unsupportedDiagDest"));
         }
         let main = app
-            .get_webview_window("main")
+            .get_window("main")
             .ok_or_else(|| i18n::t("s.toolMainWindowGone"))?;
         main.unminimize().map_err(|e| e.to_string())?;
         main.show().map_err(|e| e.to_string())?;

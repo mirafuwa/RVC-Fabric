@@ -107,7 +107,7 @@ pub fn clear_close_ask() {
 }
 
 fn focus_main(app: &AppHandle) {
-    if let Some(w) = app.get_webview_window("main") {
+    if let Some(w) = app.get_window("main") {
         let _ = w.show();
         let _ = w.unminimize();
         // 显示器拔掉之后窗口会留在一块已经不存在的屏上。这时候「打开主界面」
@@ -387,7 +387,7 @@ pub fn global_for(root: Option<&Path>, key: &str) -> bool {
 /// 「已经在前面」用 is_focused 判断，不用 is_visible：窗口可能可见但被游戏
 /// 全屏盖住，那时候用户按这个键是想把它调出来，不是想让它消失。
 fn toggle_main_window(app: &AppHandle) {
-    let Some(w) = app.get_webview_window("main") else {
+    let Some(w) = app.get_window("main") else {
         return;
     };
     let up = w.is_visible().unwrap_or(false)
@@ -1112,17 +1112,17 @@ pub fn remember_app(app: &AppHandle) {
 /// 读的又是 tao 缓存下来的标志而不是现问系统，于是可能所有窗口都报 false，
 /// 一路退回 `"main"`，等于没改。
 ///
-/// 现在不猜了：Tauri v2 的命令可以声明一个 `window: WebviewWindow` 参数，
-/// 框架会把**发起这次 invoke 的窗口**注入进来。这是唯一的事实来源，任何缓存
+/// 现在不猜了：Tauri v2 的命令可以声明一个 `window: tauri::Window` 参数，
+/// 框架会把**发起这次 invoke 的窗口**注入进来（多 WebView 窗口下同样可靠）。这是唯一的事实来源，任何缓存
 /// 和启发式都比不过它。
 ///
 /// `None` 是留给非命令上下文的（比如托盘菜单），那里确实没有发起窗口，退回
 /// 主窗口是对的。
-fn resolve_parent(win: Option<&tauri::WebviewWindow>) -> Option<tauri::WebviewWindow> {
+fn resolve_parent(win: Option<&tauri::Window>) -> Option<tauri::Window> {
     if let Some(w) = win {
         return Some(w.clone());
     }
-    APP.get()?.get_webview_window("main")
+    APP.get()?.get_window("main")
 }
 
 /// 建一个挂在 `win` 上的文件对话框。
@@ -1134,7 +1134,7 @@ fn resolve_parent(win: Option<&tauri::WebviewWindow>) -> Option<tauri::WebviewWi
 ///
 /// 设了父窗口，Windows 自己会把这件事说清楚：父窗口标题栏变灰，点父窗口时对话框
 /// 闪一下并被拉到前台。这是所有 Windows 程序的既有约定，不需要一个字的文案。
-pub fn dialog_on(win: Option<&tauri::WebviewWindow>) -> rfd::FileDialog {
+pub fn dialog_on(win: Option<&tauri::Window>) -> rfd::FileDialog {
     let d = rfd::FileDialog::new();
     match resolve_parent(win) {
         Some(w) => d.set_parent(&w),
@@ -1720,7 +1720,7 @@ pub fn reveal(path: &Path) -> Result<(), String> {
 /// * `ask`  — hand it to the UI, which offers the same two choices plus
 ///   「记住我的选择」, like the Tk shell.
 pub fn install_close_handler(app: &AppHandle) {
-    let Some(win) = app.get_webview_window("main") else {
+    let Some(win) = app.get_window("main") else {
         return;
     };
     let handle = app.clone();
@@ -1750,7 +1750,7 @@ pub fn install_close_handler(app: &AppHandle) {
             "exit" => {
                 // 同 finish_close：stop_vc 要等几秒，先把窗口收掉再等，
                 // 别让用户对着一个不响应的窗口数秒。
-                for win in handle.webview_windows().into_values() {
+                for win in handle.windows().into_values() {
                     let _ = win.hide();
                 }
                 if let Some(root) = root_of(&handle) {
@@ -1791,7 +1791,7 @@ pub fn finish_close(app: &AppHandle, to_tray: bool) {
     // 答过了就说明界面是活的，「点两次 X 强退」那条兜底该重新计时。
     clear_close_ask();
     if to_tray {
-        if let Some(w) = app.get_webview_window("main") {
+        if let Some(w) = app.get_window("main") {
             let _ = w.hide();
         }
         return;
@@ -1802,7 +1802,7 @@ pub fn finish_close(app: &AppHandle, to_tray: bool) {
     // 后退出，那几秒里窗口还杵在屏幕上、还不响应 —— 用户报的「关软件会卡顿
     // 一下再关闭」就是这段。hide 走的是 ShowWindow，不用等消息循环，喊完立刻
     // 就没了；后面的活照做，只是用户不用盯着一个死窗口等。
-    for w in app.webview_windows().into_values() {
+    for w in app.windows().into_values() {
         let _ = w.hide();
     }
     if let Some(root) = root_of(app) {

@@ -634,7 +634,7 @@ fn path_under(child: &Path, parent: &Path) -> bool {
 }
 
 /// 选输入：`folder=false` 选单个音频，`true` 选文件夹（批量）。
-pub fn pick_input(win: Option<&tauri::WebviewWindow>, folder: bool) -> Option<String> {
+pub fn pick_input(win: Option<&tauri::Window>, folder: bool) -> Option<String> {
     let title = if folder {
         crate::i18n::t("s.46ffa5479e")
     } else {
@@ -659,15 +659,15 @@ pub fn pick_input(win: Option<&tauri::WebviewWindow>, folder: bool) -> Option<St
     picked
 }
 
-pub fn pick_output(win: Option<&tauri::WebviewWindow>) -> Option<String> {
+pub fn pick_output(win: Option<&tauri::Window>) -> Option<String> {
     pick_folder(win, "s.cb12ce77e7")
 }
 
-pub fn pick_record_dir(win: Option<&tauri::WebviewWindow>) -> Option<String> {
+pub fn pick_record_dir(win: Option<&tauri::Window>) -> Option<String> {
     pick_folder(win, "s.stsRecordPickDir")
 }
 
-fn pick_folder(win: Option<&tauri::WebviewWindow>, title_key: &str) -> Option<String> {
+fn pick_folder(win: Option<&tauri::Window>, title_key: &str) -> Option<String> {
     let title = crate::i18n::t(title_key);
     let picked = crate::shell_extras::dialog_on(win)
         .set_title(&title)

@@ -13,7 +13,7 @@
 //! `WindowConfig::default()`），`WebviewWindowBuilder` 从那份默认值起步。
 //! 补一句 `.visible(true)` 是空操作，不要指望它能修好任何事。
 
-use tauri::{Monitor, PhysicalPosition, WebviewWindow};
+use tauri::{Monitor, PhysicalPosition, Window};
 
 use crate::logging;
 
@@ -95,7 +95,7 @@ fn work(m: &Monitor) -> Rect {
     }
 }
 
-fn win_rect(win: &WebviewWindow) -> Option<Rect> {
+fn win_rect(win: &Window) -> Option<Rect> {
     let p = win.outer_position().ok()?;
     let s = win.outer_size().ok()?;
     Some(Rect {
@@ -111,13 +111,13 @@ fn win_rect(win: &WebviewWindow) -> Option<Rect> {
 /// `phase` 只是日志标签——一次启动会调用两次（建完窗口、12 秒后），两条对比
 /// 才能看出窗口是一开始就不对，还是后来被挪走的。
 /// 记录窗口状态，然后把看不见的窗口救回来。开机建窗后调一次。
-pub fn report_and_rescue(win: &WebviewWindow, phase: &str) {
+pub fn report_and_rescue(win: &Window, phase: &str) {
     report(win, phase);
     rescue(win);
 }
 
 /// 把窗口和显示器的状态写进日志。**不动窗口。**
-pub fn report(win: &WebviewWindow, phase: &str) {
+pub fn report(win: &Window, phase: &str) {
     let visible = win.is_visible();
     let minimized = win.is_minimized();
     let rect = win_rect(win);
@@ -180,7 +180,7 @@ pub fn report(win: &WebviewWindow, phase: &str) {
 /// **这是补救，不是例行维护**：它会 show 一扇用户可能是故意藏起来的窗口。
 /// 只在有理由相信「窗口不见了不是用户的意思」时调用（开机建窗后、界面迟迟
 /// 没挂起来），别放进定时体检里。
-pub fn rescue(win: &WebviewWindow) {
+pub fn rescue(win: &Window) {
     if win.is_minimized().unwrap_or(false) {
         let _ = win.unminimize();
     }
@@ -196,7 +196,7 @@ pub fn rescue(win: &WebviewWindow) {
 ///
 /// 判定用相交而不是包含：窗口被拖到屏幕边缘露出一半是用户自己摆的，把它挪回
 /// 中间只会更烦人。
-pub fn rescue_if_offscreen(win: &WebviewWindow) -> bool {
+pub fn rescue_if_offscreen(win: &Window) -> bool {
     let Some(r) = win_rect(win) else {
         return false;
     };
@@ -327,7 +327,7 @@ fn set_max_was(label: &str, v: bool) {
 /// **永远不要** 最大化后再 `SetWindowPos` / `SetWindowPlacement` 去钳工作区：
 /// 那会毁掉 `rcNormalPosition`，还原缩不回最大化前的大小。
 #[cfg(windows)]
-fn sync_maximized_frame(win: &WebviewWindow) {
+fn sync_maximized_frame(win: &Window) {
     let label = win.label().to_string();
     let maximized = win.is_maximized().unwrap_or(false) || win.is_fullscreen().unwrap_or(false);
     let was = max_was(&label);
@@ -540,7 +540,7 @@ unsafe extern "system" fn work_area_subclass_proc(
 /// Windows 10 上这个属性不存在，`DwmSetWindowAttribute` 会回一个错误码。
 /// 那时候保持直角，只把投影要回来，见 `extend_frame_for_shadow`。
 #[cfg(windows)]
-pub fn round_corners(win: &WebviewWindow) {
+pub fn round_corners(win: &Window) {
     // tools_open 是 async command，建窗返回后仍在 tokio 线程上。
     // SetWindowSubclass 只能在 HWND 所属线程调用；跨线程会失败，导致工具窗
     // 没有工作区约束，还会露出本应由 WM_NCCALCSIZE 去掉的非客户区。
@@ -551,7 +551,7 @@ pub fn round_corners(win: &WebviewWindow) {
 }
 
 #[cfg(windows)]
-fn round_corners_on_main_thread(win: &WebviewWindow) {
+fn round_corners_on_main_thread(win: &Window) {
     use windows_sys::Win32::Foundation::HWND;
     use windows_sys::Win32::Graphics::Dwm::{
         DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
@@ -638,12 +638,12 @@ fn extend_frame_for_shadow(hwnd: windows_sys::Win32::Foundation::HWND) {
 ///
 /// 尺寸钳制已经在子类化里做完。这里不再改窗口样式或事后 SetWindowPos。
 #[cfg(windows)]
-pub fn refresh_corners(win: &WebviewWindow) {
+pub fn refresh_corners(win: &Window) {
     sync_maximized_frame(win);
 }
 
 #[cfg(not(windows))]
-pub fn refresh_corners(_win: &WebviewWindow) {}
+pub fn refresh_corners(_win: &Window) {}
 
 // 这里曾经有个 `force_repaint`：Resized 的时候用
 // `RedrawWindow(RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW)` 把窗口连同
@@ -657,13 +657,13 @@ pub fn refresh_corners(_win: &WebviewWindow) {}
 // 表现是：一开工具窗口（建窗过程本身就会触发 Resized），新窗口停在白屏，
 // 主窗口连版本号都读不出来，整个软件假死。而且它压根没治好那条竖带。
 #[cfg(not(windows))]
-pub fn round_corners(_win: &WebviewWindow) {}
+pub fn round_corners(_win: &Window) {}
 
 /// 启动时把窗口摆到用户正在用的那块屏上。
 ///
 /// 只在建完窗口后调用一次。之后不再动——用户自己把窗口拖到哪块屏是他的事，
 /// 隔一会儿被程序挪回来比开错屏还烦。
-pub fn place_on_active_monitor(win: &WebviewWindow) {
+pub fn place_on_active_monitor(win: &Window) {
     let monitors = win.available_monitors().unwrap_or_default();
     if monitors.len() < 2 {
         return; // 单屏没有「开错屏」这回事
@@ -695,7 +695,7 @@ pub fn place_on_active_monitor(win: &WebviewWindow) {
 ///
 /// 只按 anchor 的位置算，不看光标：用户点完按钮手可能已经挪开了，而窗口在哪
 /// 是确定的。
-pub fn place_next_to(win: &WebviewWindow, anchor: &WebviewWindow) {
+pub fn place_next_to(win: &Window, anchor: &Window) {
     let monitors = win.available_monitors().unwrap_or_default();
     if monitors.len() < 2 {
         return; // 单屏没有「开错屏」这回事
@@ -734,7 +734,7 @@ pub fn place_next_to(win: &WebviewWindow, anchor: &WebviewWindow) {
 }
 
 /// 用户此刻在用的显示器：光标所在那块，取不到就退回主屏，再不行取第一块。
-fn active_monitor(win: &WebviewWindow, monitors: &[Monitor]) -> Option<Monitor> {
+fn active_monitor(win: &Window, monitors: &[Monitor]) -> Option<Monitor> {
     if let Ok(c) = win.cursor_position() {
         if let Ok(Some(m)) = win.monitor_from_point(c.x, c.y) {
             return Some(m);
