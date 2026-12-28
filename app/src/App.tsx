@@ -1357,6 +1357,7 @@ export default function App() {
         onOpenDownloads={() => openDownloadModels()}
       />
 
+      <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden">
       <PageHost page={page}>
         {(id) => (
           <Suspense fallback={null}>
@@ -1500,9 +1501,13 @@ export default function App() {
           </div>
         </Modal>
 
+      {/* Nudge 全部收进这层浮层：absolute 叠在页面之上、不占布局，
+          否则每条提示都会在底部顶出一条跟背景同色的带子，看着像伪 dock。
+          pointer-events 穿透空区，卡片自己再吃事件。 */}
+      {/* design-allow: 底部通知必须低于本文件层级为六十的确认弹窗，保留原有先后关系。 */}
+      <div className="absolute inset-x-0 bottom-0 z-[40] pointer-events-none">
       {/* 撕裂这两条排在所有 Nudge 前面：用户正卡着，别让「要不要更新」
           「要不要开统计」挡在他前面。 */}
-      <AudioRecoveryBanner status={engine.status} />
       <Leave>{engine.tearAsk ? (
         <Nudge
           title={t("s.tearTitle")}
@@ -1635,6 +1640,10 @@ export default function App() {
           }
         >{t("s.7f3ebfb67b")}</Nudge>
       ) : null}</Leave>
+      </div>
+      </div>
+
+      <AudioRecoveryBanner status={engine.status} />
 
       <AnnouncementDialog
         item={announcementDialog}

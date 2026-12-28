@@ -33,18 +33,6 @@ function mapWebLocale(appLocale: string): string {
   return "en";
 }
 
-function visibleBottomNudgeTop(): number | null {
-  const nodes = document.querySelectorAll<HTMLElement>(".nudge-in");
-  let minTop: number | null = null;
-  for (const el of nodes) {
-    const r = el.getBoundingClientRect();
-    if (r.width > 0 && r.height > 0 && r.top > 100) {
-      minTop = minTop === null ? r.top : Math.min(minTop, r.top);
-    }
-  }
-  return minTop;
-}
-
 function hasVisibleHostDialog(): boolean {
   const nodes = document.querySelectorAll<HTMLElement>(
     '[role="dialog"], [role="alertdialog"], [aria-modal="true"], [role="menu"]',
@@ -76,7 +64,6 @@ function CommunityPageImpl({
   const [searchQuery, setSearchQuery] = useState("");
   const [embedError, setEmbedError] = useState("");
   const [domModalOpen, setDomModalOpen] = useState(false);
-  const [nudgeTick, setNudgeTick] = useState(0);
   const [reloadNonce, setReloadNonce] = useState(0);
   const slotRef = useRef<HTMLDivElement | null>(null);
   const prevScrollReq = useRef(scrollToDownloads);
@@ -114,21 +101,13 @@ function CommunityPageImpl({
     }
   }, [webLang]);
 
-  // Watch DOM dialogs/menus & bottom nudges so native child webview never paints over host UI.
+  // Watch DOM dialogs/menus so native child webview never paints over host popups.
   useEffect(() => {
     if (!pageActive) {
       setDomModalOpen(false);
       return;
     }
-    let lastNudgeTop: number | null = null;
-    const check = () => {
-      setDomModalOpen(hasVisibleHostDialog());
-      const nt = visibleBottomNudgeTop();
-      if (nt !== lastNudgeTop) {
-        lastNudgeTop = nt;
-        setNudgeTick((n) => n + 1);
-      }
-    };
+    const check = () => setDomModalOpen(hasVisibleHostDialog());
     check();
     const observer = new MutationObserver(check);
     observer.observe(document.body, {
@@ -151,10 +130,7 @@ function CommunityPageImpl({
       const x = rect ? Math.max(0, rect.left) : 0;
       const y = rect ? Math.max(0, rect.top) : 0;
       const width = rect ? Math.max(1, rect.width) : 1;
-      const nudgeTop = visible ? visibleBottomNudgeTop() : null;
-      const clampedBottom =
-        rect && nudgeTop !== null ? Math.min(rect.bottom, nudgeTop - 8) : (rect?.bottom ?? 1);
-      const height = rect ? Math.max(1, clampedBottom - y) : 1;
+      const height = rect ? Math.max(1, rect.height) : 1;
       const force = explicitForce || pendingForceReload.current;
       const path = visible ? pendingPath.current : null;
       if (visible) {
@@ -239,7 +215,7 @@ function CommunityPageImpl({
       ro.disconnect();
       window.removeEventListener("resize", schedule);
     };
-  }, [shouldShowWebview, reloadNonce, nudgeTick, syncWebview]);
+  }, [shouldShowWebview, reloadNonce, syncWebview]);
 
   // Always hide child webview on unmount.
   useEffect(() => {
