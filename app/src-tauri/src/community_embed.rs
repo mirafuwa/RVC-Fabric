@@ -127,6 +127,7 @@ struct EmbedRuntime {
     hub_path: Option<String>,
     last_target_path: Option<String>,
     last_auth_signed_in: Option<bool>,
+    last_lang: Option<String>,
 }
 
 static RUNTIME: OnceLock<Mutex<EmbedRuntime>> = OnceLock::new();
@@ -388,19 +389,39 @@ pub async fn community_webview_sync(
         let pos = LogicalPosition::new(x.max(0.0), y.max(0.0));
         let size = LogicalSize::new(w, h);
 
+        let incoming_lang = lang
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(String::from);
+
         if let Some(wv) = existing {
             let _ = wv.set_position(pos);
             let _ = wv.set_size(size);
             let reload = force_reload.unwrap_or(false);
-            let path_changed = {
+            let (path_changed, lang_changed) = {
                 let rt = runtime().lock().unwrap_or_else(|e| e.into_inner());
-                path.is_some() && rt.last_target_path.as_deref() != Some(target_path.as_str())
+                let p_chg =
+                    path.is_some() && rt.last_target_path.as_deref() != Some(target_path.as_str());
+                let l_chg = incoming_lang.is_some() && rt.last_lang != incoming_lang;
+                (p_chg, l_chg)
             };
-            if reload || path_changed {
-                let (url, signed_in) = resolve_initial_url(&target_path, reload, lang.as_deref()).await?;
+            if reload || path_changed || lang_changed {
+                let effective_lang = incoming_lang.clone().or_else(|| {
+                    runtime()
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .last_lang
+                        .clone()
+                });
+                let (url, signed_in) =
+                    resolve_initial_url(&target_path, reload, effective_lang.as_deref()).await?;
                 {
                     let mut rt = runtime().lock().unwrap_or_else(|e| e.into_inner());
                     rt.last_target_path = Some(target_path.clone());
+                    if incoming_lang.is_some() {
+                        rt.last_lang = incoming_lang.clone();
+                    }
                     if reload {
                         rt.last_auth_signed_in = Some(signed_in);
                     }
@@ -411,7 +432,8 @@ pub async fn community_webview_sync(
             return Ok(json!({ "ok": true, "visible": true, "created": true, "path": target_path }));
         }
 
-        let (url, signed_in) = resolve_initial_url(&target_path, true, lang.as_deref()).await?;
+        let (url, signed_in) =
+            resolve_initial_url(&target_path, true, incoming_lang.as_deref()).await?;
         let web_base = web_base_url()?;
         let account_base = crate::community_account::account_base().ok();
         let opener_app = app.clone();
@@ -449,6 +471,9 @@ pub async fn community_webview_sync(
             let mut rt = runtime().lock().unwrap_or_else(|e| e.into_inner());
             rt.last_target_path = Some(target_path.clone());
             rt.last_auth_signed_in = Some(signed_in);
+            if incoming_lang.is_some() {
+                rt.last_lang = incoming_lang;
+            }
         }
 
         Ok(json!({
