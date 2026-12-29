@@ -10,6 +10,7 @@ fn main() {
             "community_bridge_use_work",
             "community_bridge_take_publish_draft",
             "community_bridge_diagnostics",
+            "community_bridge_request_sign_in",
         ])
         .default_permission(tauri_build::DefaultPermissionRule::AllowAllCommands);
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, memo } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { Icon, SearchBox, usePageActive } from "mirafuwa-ui";
 import { invoke } from "../lib/invoke";
 import { openExternal } from "../lib/external";
@@ -24,6 +25,20 @@ type CommunityProps = {
 };
 
 const COMMUNITY_FALLBACK_URL = "https://www.mirafuwa.com/";
+
+function sanitizeSignInNext(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed || !trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.includes("\\")) {
+    return null;
+  }
+  if (/[\x00-\x1f\x7f]/.test(trimmed)) return null;
+  const pathname = trimmed.split(/[?#]/, 1)[0].toLowerCase();
+  if (pathname === "/auth" || pathname.startsWith("/auth/") || pathname === "/api" || pathname.startsWith("/api/")) {
+    return null;
+  }
+  return trimmed;
+}
 
 function mapWebLocale(appLocale: string): string {
   const lower = appLocale.toLowerCase();
@@ -70,12 +85,52 @@ function CommunityPageImpl({
   const prevPathNonce = useRef(targetPathNonce);
   const prevLang = useRef(webLang);
   const pendingForceReload = useRef(false);
+  const pendingSignOut = useRef(false);
   const pendingPath = useRef<string | null>(targetPath);
+  const pendingSignInNext = useRef<string | null>(null);
 
-  const auth = useCommunityAccount(() => {
-    pendingForceReload.current = true;
-    setReloadNonce((n) => n + 1);
-  });
+  const auth = useCommunityAccount(
+    (action) => {
+      if (action === "sign_in") {
+        if (pendingSignInNext.current) {
+          pendingPath.current = pendingSignInNext.current;
+          pendingSignInNext.current = null;
+        }
+        pendingSignOut.current = false;
+      } else {
+        pendingSignInNext.current = null;
+        pendingSignOut.current = true;
+      }
+      pendingForceReload.current = true;
+      setReloadNonce((n) => n + 1);
+    },
+    (action, succeeded) => {
+      if (action === "sign_in" && !succeeded) {
+        pendingSignInNext.current = null;
+      }
+    },
+  );
+
+  const { run: runAuth } = auth;
+
+  useEffect(() => {
+    if (!("__TAURI_INTERNALS__" in window)) return;
+    let active = true;
+    let unlisten: (() => void) | undefined;
+    void listen<{ next?: string }>("community-request-sign-in", (event) => {
+      if (!active) return;
+      const next = sanitizeSignInNext(event.payload?.next);
+      if (next) pendingSignInNext.current = next;
+      void runAuth("sign_in");
+    }).then((fn) => {
+      if (active) unlisten = fn;
+      else fn();
+    });
+    return () => {
+      active = false;
+      unlisten?.();
+    };
+  }, [runAuth]);
 
   useEffect(() => {
     if (scrollToDownloads && scrollToDownloads !== prevScrollReq.current) {
@@ -132,9 +187,11 @@ function CommunityPageImpl({
       const width = rect ? Math.max(1, rect.width) : 1;
       const height = rect ? Math.max(1, rect.height) : 1;
       const force = explicitForce || pendingForceReload.current;
+      const signOut = visible ? pendingSignOut.current : false;
       const path = visible ? pendingPath.current : null;
       if (visible) {
         pendingForceReload.current = false;
+        pendingSignOut.current = false;
         pendingPath.current = null;
       }
       try {
@@ -147,6 +204,7 @@ function CommunityPageImpl({
           path,
           forceReload: force,
           lang: webLang,
+          signOut,
         });
         if (visible) setEmbedError("");
       } catch (err) {

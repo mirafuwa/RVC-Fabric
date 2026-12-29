@@ -61,11 +61,16 @@ const BRIDGE_INIT_SCRIPT: &str = r#"(function () {
     },
     attachDiagnostics: function () {
       return invokeCmd("plugin:mirafuwa-bridge|community_bridge_diagnostics", {});
+    },
+    requestSignIn: function (next) {
+      return invokeCmd("plugin:mirafuwa-bridge|community_bridge_request_sign_in", {
+        next: typeof next === "string" ? next : null
+      });
     }
   });
 })();"#;
 
-/// Inlined Tauri v2 plugin exposing strictly the 5 host-bridge commands to the
+/// Inlined Tauri v2 plugin exposing strictly the 6 host-bridge commands to the
 /// remote `"community"` child webview (governed by `capabilities/community.json`)
 /// without activating app-wide `AppManifest` ACL mode on local `"main"` commands.
 pub fn bridge_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
@@ -76,6 +81,7 @@ pub fn bridge_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
             community_bridge_use_work,
             community_bridge_take_publish_draft,
             community_bridge_diagnostics,
+            community_bridge_request_sign_in,
         ])
         .build()
 }
@@ -202,6 +208,89 @@ fn normalize_relative_path(raw: &str) -> String {
     } else {
         "/".into()
     }
+}
+
+/// Sanitize a post-sign-in `next` path: only safe relative site paths starting with `/`
+/// (rejecting `//`, `\`, control chars, non-local origins, and `/auth/*` or `/api/*` loops).
+pub fn sanitize_sign_in_next(raw: Option<&str>) -> String {
+    let Some(trimmed) = raw.map(str::trim).filter(|s| !s.is_empty()) else {
+        return "/".into();
+    };
+    if !trimmed.starts_with('/')
+        || trimmed.starts_with("//")
+        || trimmed.contains('\\')
+        || trimmed.chars().any(char::is_control)
+    {
+        return "/".into();
+    }
+    let Ok(base) = Url::parse("https://local.invalid") else {
+        return "/".into();
+    };
+    let Ok(parsed) = base.join(trimmed) else {
+        return "/".into();
+    };
+    if parsed.scheme() != "https" || parsed.host_str() != Some("local.invalid") {
+        return "/".into();
+    }
+    let p = parsed.path();
+    if p.eq_ignore_ascii_case("/auth")
+        || p.to_ascii_lowercase().starts_with("/auth/")
+        || p.eq_ignore_ascii_case("/api")
+        || p.to_ascii_lowercase().starts_with("/api/")
+    {
+        return "/".into();
+    }
+    let mut out = p.to_string();
+    if let Some(q) = parsed.query() {
+        out.push('?');
+        out.push_str(q);
+    }
+    if let Some(f) = parsed.fragment() {
+        out.push('#');
+        out.push_str(f);
+    }
+    out
+}
+
+fn extract_sign_in_next(url: &Url) -> String {
+    let next = url
+        .query_pairs()
+        .find(|(k, _)| k == "next")
+        .map(|(_, v)| v.into_owned());
+    sanitize_sign_in_next(next.as_deref())
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum CommunityNavDecision {
+    Allow,
+    RequestSignIn(String),
+    OpenExternal,
+    Block,
+}
+
+fn classify_community_navigation(web_base: &Url, nav_url: &Url) -> CommunityNavDecision {
+    if origin_matches(nav_url, web_base) {
+        if nav_url.path() == "/auth/sign-in" {
+            return CommunityNavDecision::RequestSignIn(extract_sign_in_next(nav_url));
+        }
+        return CommunityNavDecision::Allow;
+    }
+    if matches!(nav_url.scheme(), "http" | "https") {
+        CommunityNavDecision::OpenExternal
+    } else {
+        CommunityNavDecision::Block
+    }
+}
+
+fn emit_request_sign_in(app: &AppHandle, next: &str) {
+    let _ = app.emit_to("main", "community-request-sign-in", json!({ "next": next }));
+}
+
+#[tauri::command]
+fn community_bridge_request_sign_in(app: AppHandle, next: Option<String>) -> Value {
+    let clean_next = sanitize_sign_in_next(next.as_deref());
+    emit_request_sign_in(&app, &clean_next);
+    json!({ "ok": true, "next": clean_next })
 }
 
 fn cache_resolved_hub_path(slot: &mut Option<String>, resolved: &str) {
@@ -370,6 +459,7 @@ pub async fn community_webview_sync(
     path: Option<String>,
     force_reload: Option<bool>,
     lang: Option<String>,
+    sign_out: Option<bool>,
 ) -> Result<Value, crate::diagnostics::CommandError> {
     let _sync_guard = sync_lock().lock().await;
     let result: Result<Value, String> = async {
@@ -417,14 +507,15 @@ pub async fn community_webview_sync(
         if let Some(wv) = existing {
             let _ = wv.set_position(pos);
             let _ = wv.set_size(size);
-            let (path_changed, lang_changed) = {
+            let (path_changed, lang_changed, was_signed_in) = {
                 let rt = runtime().lock().unwrap_or_else(|e| e.into_inner());
                 let p_chg =
                     (path.is_some() || reload) && rt.last_target_path.as_deref() != Some(target_path.as_str());
                 let l_chg = incoming_lang.is_some() && rt.last_lang != incoming_lang;
-                (p_chg, l_chg)
+                (p_chg, l_chg, rt.last_auth_signed_in == Some(true))
             };
-            if reload || path_changed || lang_changed {
+            let explicit_sign_out = sign_out.unwrap_or(false);
+            if reload || path_changed || lang_changed || explicit_sign_out {
                 let effective_lang = incoming_lang.clone().or_else(|| {
                     runtime()
                         .lock()
@@ -432,19 +523,45 @@ pub async fn community_webview_sync(
                         .last_lang
                         .clone()
                 });
-                let (url, signed_in) =
-                    resolve_initial_url(&target_path, reload, effective_lang.as_deref()).await?;
+                let (url, signed_in) = resolve_initial_url(
+                    &target_path,
+                    reload && !explicit_sign_out,
+                    effective_lang.as_deref(),
+                )
+                .await?;
                 {
                     let mut rt = runtime().lock().unwrap_or_else(|e| e.into_inner());
                     rt.last_target_path = Some(target_path.clone());
                     if incoming_lang.is_some() {
                         rt.last_lang = incoming_lang.clone();
                     }
-                    if reload {
+                    if reload || explicit_sign_out {
                         rt.last_auth_signed_in = Some(signed_in);
                     }
                 }
-                wv.navigate(url).map_err(|e| format!("Failed to navigate community webview: {e}"))?;
+                let web_base = web_base_url()?;
+                let should_sign_out_web = !signed_in && (explicit_sign_out || (reload && was_signed_in));
+                let same_origin_now = wv
+                    .url()
+                    .ok()
+                    .is_some_and(|cur| origin_matches(&cur, &web_base));
+                if should_sign_out_web && same_origin_now {
+                    if let Ok(target_json) = serde_json::to_string(url.as_str()) {
+                        let js = format!(
+                            "fetch('/auth/sign-out', {{ method: 'POST', credentials: 'same-origin' }}).catch(function () {{}}).finally(function () {{ window.location.replace({target_json}); }});"
+                        );
+                        if wv.eval(&js).is_err() {
+                            wv.navigate(url)
+                                .map_err(|e| format!("Failed to navigate community webview: {e}"))?;
+                        }
+                    } else {
+                        wv.navigate(url)
+                            .map_err(|e| format!("Failed to navigate community webview: {e}"))?;
+                    }
+                } else {
+                    wv.navigate(url)
+                        .map_err(|e| format!("Failed to navigate community webview: {e}"))?;
+                }
             }
             wv.show().map_err(|e| format!("Failed to show community webview: {e}"))?;
             return Ok(json!({ "ok": true, "visible": true, "created": true, "path": target_path }));
@@ -453,8 +570,10 @@ pub async fn community_webview_sync(
         let (url, signed_in) =
             resolve_initial_url(&target_path, true, incoming_lang.as_deref()).await?;
         let web_base = web_base_url()?;
-        let account_base = crate::community_account::account_base().ok();
-        let opener_app = app.clone();
+        let nav_web_base = web_base.clone();
+        let nav_app = app.clone();
+        let new_win_web_base = web_base.clone();
+        let new_win_app = app.clone();
 
         let main_window = app
             .get_window("main")
@@ -465,19 +584,31 @@ pub async fn community_webview_sync(
             WebviewUrl::External(url.clone()),
         )
         .initialization_script(BRIDGE_INIT_SCRIPT)
-        .on_navigation(move |nav_url| {
-            let allowed = origin_matches(nav_url, &web_base)
-                || account_base
-                    .as_ref()
-                    .is_some_and(|acc| origin_matches(nav_url, acc));
-            if allowed {
-                true
-            } else {
-                if matches!(nav_url.scheme(), "http" | "https") {
-                    let _ = opener_app.opener().open_url(nav_url.as_str(), None::<&str>);
-                }
+        .on_navigation(move |nav_url| match classify_community_navigation(&nav_web_base, nav_url) {
+            CommunityNavDecision::Allow => true,
+            CommunityNavDecision::RequestSignIn(next) => {
+                emit_request_sign_in(&nav_app, &next);
                 false
             }
+            CommunityNavDecision::OpenExternal => {
+                let _ = nav_app.opener().open_url(nav_url.as_str(), None::<&str>);
+                false
+            }
+            CommunityNavDecision::Block => false,
+        })
+        .on_new_window(move |new_url, _features| {
+            match classify_community_navigation(&new_win_web_base, &new_url) {
+                CommunityNavDecision::RequestSignIn(next) => {
+                    emit_request_sign_in(&new_win_app, &next);
+                }
+                CommunityNavDecision::Allow | CommunityNavDecision::OpenExternal => {
+                    if matches!(new_url.scheme(), "http" | "https") {
+                        let _ = new_win_app.opener().open_url(new_url.as_str(), None::<&str>);
+                    }
+                }
+                CommunityNavDecision::Block => {}
+            }
+            tauri::webview::NewWindowResponse::Deny
         });
 
         let wv = main_window
@@ -1150,5 +1281,51 @@ mod tests {
         assert!(!should_reresolve_hub(Some("/"), false));
         assert!(should_reresolve_hub(Some("/"), true));
         assert!(!should_reresolve_hub(Some("/w/2?tab=related"), true));
+    }
+
+    #[test]
+    fn sanitizes_sign_in_next_and_classifies_navigation_strictly() {
+        assert_eq!(sanitize_sign_in_next(None), "/");
+        assert_eq!(sanitize_sign_in_next(Some("")), "/");
+        assert_eq!(sanitize_sign_in_next(Some("/w/2?tab=related#top")), "/w/2?tab=related#top");
+        assert_eq!(sanitize_sign_in_next(Some("//evil.invalid/x")), "/");
+        assert_eq!(sanitize_sign_in_next(Some("https://evil.invalid/x")), "/");
+        assert_eq!(sanitize_sign_in_next(Some("/\\evil")), "/");
+        assert_eq!(sanitize_sign_in_next(Some("/w/2\nfoo")), "/");
+        assert_eq!(sanitize_sign_in_next(Some("/auth/sign-in")), "/");
+        assert_eq!(sanitize_sign_in_next(Some("/auth/callback?code=1")), "/");
+        assert_eq!(sanitize_sign_in_next(Some("/api/site/works")), "/");
+
+        let base = Url::parse("https://www.mirafuwa.com").unwrap();
+        assert_eq!(
+            classify_community_navigation(&base, &Url::parse("https://www.mirafuwa.com/w/2").unwrap()),
+            CommunityNavDecision::Allow
+        );
+        assert_eq!(
+            classify_community_navigation(
+                &base,
+                &Url::parse("https://www.mirafuwa.com/auth/sign-in?next=%2Fw%2Fnew%3FfromHost%3D1").unwrap()
+            ),
+            CommunityNavDecision::RequestSignIn("/w/new?fromHost=1".into())
+        );
+        assert_eq!(
+            classify_community_navigation(
+                &base,
+                &Url::parse("https://www.mirafuwa.com/auth/sign-in?next=https%3A%2F%2Fevil.invalid").unwrap()
+            ),
+            CommunityNavDecision::RequestSignIn("/".into())
+        );
+        assert_eq!(
+            classify_community_navigation(&base, &Url::parse("https://id.mirafuwa.com/sign-in").unwrap()),
+            CommunityNavDecision::OpenExternal
+        );
+        assert_eq!(
+            classify_community_navigation(&base, &Url::parse("https://github.com/login/oauth/authorize").unwrap()),
+            CommunityNavDecision::OpenExternal
+        );
+        assert_eq!(
+            classify_community_navigation(&base, &Url::parse("javascript:alert(1)").unwrap()),
+            CommunityNavDecision::Block
+        );
     }
 }

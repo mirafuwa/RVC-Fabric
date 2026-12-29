@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "community",
-  "description": "Strict capability for the embedded Mirafuwa Community child webview (only the 5 host bridge commands).",
+  "description": "Strict capability for the embedded Mirafuwa Community child webview (only the 6 host bridge commands).",
   "local": false,
   "webviews": [
     "community"

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "../lib/invoke";
 import { Avatar, useMenu, useNotify, type MenuItem } from "mirafuwa-ui";
 import { useI18n } from "../i18n";
@@ -13,13 +13,21 @@ type AccountStatus = {
   email: string | null;
   offline: boolean;
 };
-type AccountAction = "sign_in" | "sign_out";
+export type AccountAction = "sign_in" | "sign_out";
 
-export function useCommunityAccount(onAuthChanged?: () => void) {
+export function useCommunityAccount(
+  onAuthChanged?: (action: AccountAction) => void,
+  onAuthEnded?: (action: AccountAction, succeeded: boolean) => void,
+) {
   const [links, setLinks] = useState<CommunityLinks>();
   const [account, setAccount] = useState<AccountStatus>();
   const [loading, setLoading] = useState(true);
   const [action, setAction] = useState<AccountAction>();
+  const inFlightRef = useRef(false);
+  const onAuthChangedRef = useRef(onAuthChanged);
+  const onAuthEndedRef = useRef(onAuthEnded);
+  onAuthChangedRef.current = onAuthChanged;
+  onAuthEndedRef.current = onAuthEnded;
   const { t } = useI18n();
   const { tip } = useNotify();
 
@@ -46,21 +54,27 @@ export function useCommunityAccount(onAuthChanged?: () => void) {
     return () => { active = false; };
   }, []);
 
-  async function run(next: AccountAction) {
+  const run = useCallback(async (next: AccountAction) => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
     setAction(next);
+    let succeeded = false;
     try {
       const status = await invoke<AccountStatus>(
         next === "sign_in" ? "community_account_sign_in" : "community_account_sign_out",
       );
       setAccount(status);
-      onAuthChanged?.();
+      succeeded = true;
+      onAuthChangedRef.current?.(next);
     } catch (error) {
       if (typeof error === "object" && error !== null && "code" in error && error.code === "canceled") return;
       tip(t(next === "sign_in" ? "community.signInFailed" : "community.signOutFailed"));
     } finally {
+      inFlightRef.current = false;
       setAction(undefined);
+      onAuthEndedRef.current?.(next, succeeded);
     }
-  }
+  }, [t, tip]);
 
   return { links, account, loading, action, run };
 }

@@ -8,8 +8,14 @@ import { mount, tick, type Mounted } from "../test/dom";
 import { CommunityPage } from "./CommunityPage";
 
 const invoke = vi.hoisted(() => vi.fn());
+const listeners = vi.hoisted(() => new Map<string, (event: { payload: unknown }) => void>());
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
-vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => {} }));
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: async (name: string, cb: (event: { payload: unknown }) => void) => {
+    listeners.set(name, cb);
+    return () => { listeners.delete(name); };
+  },
+}));
 vi.mock("../components/ExtrasDialog", () => ({
   ExtrasPanel: () => <div data-testid="extras-panel">ExtrasPanel</div>,
 }));
@@ -20,6 +26,7 @@ const publisher = { signedIn: true, authorId: "publisher", displayName: "Test us
 let mounted: Mounted | undefined;
 
 beforeEach(async () => {
+  listeners.clear();
   Object.assign(window, { __TAURI_INTERNALS__: {} });
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
     x: 0,
@@ -130,5 +137,40 @@ it("supports desktop sign-in and sign-out in the simplified top bar", async () =
   expect(invoke).toHaveBeenCalledWith("community_account_sign_in");
   await act(async () => button("Test user", mounted!.container).click());
   await act(async () => button("Sign out", document.body).click());
+  await tick();
   expect(invoke).toHaveBeenCalledWith("community_account_sign_out");
+  const syncCalls = invoke.mock.calls.filter(([cmd]) => cmd === "community_webview_sync");
+  expect(syncCalls[syncCalls.length - 1][1]).toMatchObject({
+    visible: true,
+    forceReload: true,
+    signOut: true,
+  });
+});
+
+it("delegates embedded community-request-sign-in to desktop sign-in and hands off to next", async () => {
+  mounted = mount(
+    <I18nProvider>
+      <NoticeProvider>
+        <CommunityPage />
+        <Notices />
+      </NoticeProvider>
+    </I18nProvider>,
+  );
+  await tick();
+
+  const handler = listeners.get("community-request-sign-in");
+  expect(handler).toBeDefined();
+  await act(async () => {
+    handler!({ payload: { next: "/w/new?fromHost=1" } });
+  });
+  await tick();
+
+  expect(invoke).toHaveBeenCalledWith("community_account_sign_in");
+  const syncCalls = invoke.mock.calls.filter(([cmd]) => cmd === "community_webview_sync");
+  expect(syncCalls[syncCalls.length - 1][1]).toMatchObject({
+    visible: true,
+    forceReload: true,
+    path: "/w/new?fromHost=1",
+    signOut: false,
+  });
 });
