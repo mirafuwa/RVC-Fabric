@@ -39,13 +39,16 @@ export function DiagnosticsDialog({
   open,
   onCancel,
   onSubmit,
+  onAskCommunity,
 }: {
   open: boolean;
   onCancel: () => void;
   onSubmit: (r: DiagReport) => void;
+  onAskCommunity?: (description: string) => void | Promise<void>;
 }) {
   const [description, setDescription] = useState("");
   const [withPerf, setWithPerf] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [findings, setFindings] = useState<Finding[] | null>(null);
   const [preview, setPreview] = useState<DiagPreview | null>(null);
   const [shots, setShots] = useState<Shot[]>([]);
@@ -328,7 +331,7 @@ export function DiagnosticsDialog({
         <div className="flex justify-end gap-2.5">
           <Btn onClick={onCancel}>{t("dialog.cancel")}</Btn>
           <Btn
-            primary
+            primary={!onAskCommunity}
             onClick={() =>
               onSubmit({
                 description,
@@ -339,6 +342,18 @@ export function DiagnosticsDialog({
           >
             {t("s.4aa2306395")}
           </Btn>
+          {onAskCommunity ? (
+            <Btn
+              primary
+              disabled={asking}
+              onClick={() => {
+                setAsking(true);
+                void Promise.resolve(onAskCommunity(description)).finally(() => setAsking(false));
+              }}
+            >
+              {t("s.diagOpenCommunity")}
+            </Btn>
+          ) : null}
         </div>
       </div>
     </Modal>

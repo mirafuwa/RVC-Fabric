@@ -20,6 +20,9 @@ type CommunityProps = {
   /** Optional relative path inside Mirafuwa-Web (e.g. "/w/new?fromHost=1"). */
   targetPath?: string | null;
   targetPathNonce?: number;
+  /** Optional auth-gated target path to open after native sign-in succeeds. */
+  pendingSignInPath?: string | null;
+  pendingSignInNonce?: number;
   /** True whenever any host modal/dialog/overlay is open, so the native child webview hides immediately. */
   overlayOpen?: boolean;
 };
@@ -70,6 +73,8 @@ function CommunityPageImpl({
   scrollToDownloads = 0,
   targetPath = null,
   targetPathNonce = 0,
+  pendingSignInPath = null,
+  pendingSignInNonce = 0,
   overlayOpen = false,
 }: CommunityProps) {
   const { t, locale } = useI18n();
@@ -83,6 +88,7 @@ function CommunityPageImpl({
   const slotRef = useRef<HTMLDivElement | null>(null);
   const prevScrollReq = useRef(scrollToDownloads);
   const prevPathNonce = useRef(targetPathNonce);
+  const prevSignInNonce = useRef(0);
   const prevLang = useRef(webLang);
   const pendingForceReload = useRef(false);
   const pendingSignOut = useRef(false);
@@ -107,6 +113,7 @@ function CommunityPageImpl({
     (action, succeeded) => {
       if (action === "sign_in" && !succeeded) {
         pendingSignInNext.current = null;
+        pendingPath.current = null;
       }
     },
   );
@@ -147,6 +154,18 @@ function CommunityPageImpl({
       setReloadNonce((n) => n + 1);
     }
   }, [targetPath, targetPathNonce]);
+
+  useEffect(() => {
+    if (pendingSignInNonce && pendingSignInNonce !== prevSignInNonce.current) {
+      prevSignInNonce.current = pendingSignInNonce;
+      const next = sanitizeSignInNext(pendingSignInPath);
+      if (next) {
+        pendingSignInNext.current = next;
+        setTab("community");
+        void runAuth("sign_in");
+      }
+    }
+  }, [pendingSignInPath, pendingSignInNonce, runAuth]);
 
   useEffect(() => {
     if (prevLang.current !== webLang) {

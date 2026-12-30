@@ -905,33 +905,39 @@ pub(crate) fn home_redaction() -> Option<(String, String)> {
     Some((home, "<用户目录>".to_string()))
 }
 
-/// 把文本里的用户名抹掉。
-///
-/// 只认主目录整段（连同盘符和 `Users\`），不去猜「哪个词像人名」—— 猜错的
-/// 代价是把日志里真正要看的字段也改了，排障的人拿到一份被改坏的证据。
+/// 把文本里的用户名、主机名、代理凭据、令牌与邮箱抹掉。
 ///
 /// 反斜杠、正斜杠、以及 JSON 里转义过的 `\\` 三种写法都要认：同一个路径在
 /// info.json、config.json 和日志里长得不一样。
 pub(crate) fn redact_user(text: &str, redaction: Option<&(String, String)>) -> String {
-    let Some((home, mask)) = redaction else {
-        return text.to_string();
-    };
     let mut out = text.to_string();
-    let slash = home.replace('\\', "/");
-    let escaped = home.replace('\\', "\\\\");
-    // 长的先替换：`C:\\Users\x` 是 `C:\Users\x` 的转义写法，反过来先换短的
-    // 会把它切成两半，剩下半截反斜杠留在原地。
-    let mut forms = vec![escaped, home.clone(), slash];
-    forms.sort_by_key(|f| std::cmp::Reverse(f.len()));
-    forms.dedup();
-    for f in forms {
-        if f.is_empty() {
-            continue;
+    if let Some((home, mask)) = redaction {
+        let slash = home.replace('\\', "/");
+        let escaped = home.replace('\\', "\\\\");
+        // 长的先替换：`C:\\Users\x` 是 `C:\Users\x` 的转义写法，反过来先换短的
+        // 会把它切成两半，剩下半截反斜杠留在原地。
+        let mut forms = vec![escaped, home.clone(), slash];
+        forms.sort_by_key(|f| std::cmp::Reverse(f.len()));
+        forms.dedup();
+        for f in forms {
+            if f.is_empty() {
+                continue;
+            }
+            // 大小写不敏感：Windows 的路径大小写在不同 API 之间并不一致。
+            out = replace_ignore_case(&out, &f, mask);
         }
-        // 大小写不敏感：Windows 的路径大小写在不同 API 之间并不一致。
-        out = replace_ignore_case(&out, &f, mask);
     }
-    out
+    let ctx = if redaction.is_some() {
+        fabric_diagnostics::ScrubContext::from_env()
+    } else {
+        fabric_diagnostics::ScrubContext::default()
+    };
+    fabric_diagnostics::scrub_text(&out, &ctx)
+}
+
+/// Multi-pass PII / secret / path redaction using the current process environment.
+pub(crate) fn scrub_diagnostic_text(text: &str) -> String {
+    fabric_diagnostics::scrub_text_env(text)
 }
 
 /// `str::replace` 的大小写不敏感版。按字节走，只在 ASCII 上折叠大小写 ——
@@ -954,14 +960,634 @@ fn replace_ignore_case(haystack: &str, needle: &str, to: &str) -> String {
     out
 }
 
-fn zip_text(
-    zip: &mut zip::ZipWriter<std::fs::File>,
+fn zip_text<W: Write + std::io::Seek>(
+    zip: &mut zip::ZipWriter<W>,
     opts: zip::write::FileOptions<'_, ()>,
     arc: &str,
     text: &str,
 ) -> Result<(), String> {
     zip.start_file(arc, opts).map_err(|e| e.to_string())?;
     zip.write_all(text.as_bytes()).map_err(|e| e.to_string())
+}
+
+// ---------------------------------------------------------------------------
+// Structured telemetry & bounded community diagnostics (Schema v1)
+// ---------------------------------------------------------------------------
+
+#[cfg(windows)]
+fn read_reg_sz(subkey: &str, value_name: &str) -> Option<String> {
+    use std::ffi::{OsStr, OsString};
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
+    use windows_sys::Win32::Foundation::ERROR_SUCCESS;
+    use windows_sys::Win32::System::Registry::{
+        RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_LOCAL_MACHINE, KEY_READ, REG_SZ,
+    };
+
+    fn wide(s: &str) -> Vec<u16> {
+        OsStr::new(s)
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect()
+    }
+
+    unsafe {
+        let mut key: HKEY = std::ptr::null_mut();
+        if RegOpenKeyExW(
+            HKEY_LOCAL_MACHINE,
+            wide(subkey).as_ptr(),
+            0,
+            KEY_READ,
+            &mut key,
+        ) != ERROR_SUCCESS
+        {
+            return None;
+        }
+        let mut reg_type: u32 = 0;
+        let mut byte_len: u32 = 0;
+        let name = wide(value_name);
+        let first = RegQueryValueExW(
+            key,
+            name.as_ptr(),
+            std::ptr::null(),
+            &mut reg_type,
+            std::ptr::null_mut(),
+            &mut byte_len,
+        );
+        if first != ERROR_SUCCESS || reg_type != REG_SZ || byte_len < 2 || byte_len > 4096 {
+            RegCloseKey(key);
+            return None;
+        }
+        let mut buf = vec![0u16; (byte_len as usize).div_ceil(2)];
+        let second = RegQueryValueExW(
+            key,
+            name.as_ptr(),
+            std::ptr::null(),
+            &mut reg_type,
+            buf.as_mut_ptr() as *mut u8,
+            &mut byte_len,
+        );
+        RegCloseKey(key);
+        if second != ERROR_SUCCESS {
+            return None;
+        }
+        let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+        let s = OsString::from_wide(&buf[..end]).to_string_lossy().trim().to_string();
+        (!s.is_empty()).then_some(s)
+    }
+}
+
+pub fn windows_os_version() -> String {
+    static OS_VER: OnceLock<String> = OnceLock::new();
+    OS_VER
+        .get_or_init(|| {
+            #[cfg(windows)]
+            {
+                let key = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion";
+                let build_str = read_reg_sz(key, "CurrentBuildNumber").unwrap_or_default();
+                let build_num: u32 = build_str.parse().unwrap_or(0);
+                let display = read_reg_sz(key, "DisplayVersion")
+                    .or_else(|| read_reg_sz(key, "ReleaseId"))
+                    .unwrap_or_default();
+                let raw_name = read_reg_sz(key, "ProductName")
+                    .unwrap_or_else(|| "Windows".to_string());
+                let name = if build_num >= 22000 {
+                    raw_name.replace("Windows 10", "Windows 11")
+                } else {
+                    raw_name
+                };
+                let mut parts = vec![name];
+                if !display.is_empty() {
+                    parts.push(display);
+                }
+                if !build_str.is_empty() {
+                    parts.push(format!("Build {build_str}"));
+                }
+                parts.join(" ")
+            }
+            #[cfg(not(windows))]
+            {
+                std::env::consts::OS.to_string()
+            }
+        })
+        .clone()
+}
+
+pub fn system_ram_mb() -> Option<u64> {
+    static RAM_MB: OnceLock<Option<u64>> = OnceLock::new();
+    *RAM_MB.get_or_init(|| {
+        #[cfg(windows)]
+        unsafe {
+            use windows_sys::Win32::System::SystemInformation::{
+                GlobalMemoryStatusEx, MEMORYSTATUSEX,
+            };
+            let mut st: MEMORYSTATUSEX = std::mem::zeroed();
+            st.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
+            if GlobalMemoryStatusEx(&mut st) != 0 && st.ullTotalPhys > 0 {
+                return Some(st.ullTotalPhys / (1024 * 1024));
+            }
+            None
+        }
+        #[cfg(not(windows))]
+        {
+            None
+        }
+    })
+}
+
+fn run_command_with_timeout(mut cmd: std::process::Command, timeout_ms: u64) -> Option<String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    cmd.stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    let mut child = cmd.spawn().ok()?;
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(timeout_ms);
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                if !status.success() {
+                    return None;
+                }
+                let out = child.wait_with_output().ok()?;
+                return Some(String::from_utf8_lossy(&out.stdout).into_owned());
+            }
+            Ok(None) => {
+                if std::time::Instant::now() >= deadline {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return None;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(25));
+            }
+            Err(_) => return None,
+        }
+    }
+}
+
+pub fn gpu_summaries() -> Vec<fabric_diagnostics::GpuSummary> {
+    static GPUS: OnceLock<Vec<fabric_diagnostics::GpuSummary>> = OnceLock::new();
+    GPUS.get_or_init(|| {
+        let mut out = Vec::new();
+        let mut cmd = std::process::Command::new("nvidia-smi");
+        cmd.args([
+            "--query-gpu=name,driver_version,memory.total,memory.free",
+            "--format=csv,noheader,nounits",
+        ]);
+        if let Some(stdout) = run_command_with_timeout(cmd, 3000) {
+            for line in stdout.lines() {
+                let parts: Vec<&str> = line.split(',').map(str::trim).collect();
+                if parts.len() >= 4 && !parts[0].is_empty() {
+                    out.push(fabric_diagnostics::GpuSummary {
+                        name: parts[0].to_string(),
+                        vendor: Some("NVIDIA".into()),
+                        driver: (!parts[1].is_empty()).then(|| parts[1].to_string()),
+                        vram_total_mb: parts[2].parse::<u64>().ok(),
+                        vram_free_mb: parts[3].parse::<u64>().ok(),
+                    });
+                }
+            }
+        }
+        // Include any non-NVIDIA / WMI GPUs not already covered.
+        for name in crate::provision::list_gpus() {
+            let trimmed = name.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            if out
+                .iter()
+                .any(|g| g.name.eq_ignore_ascii_case(trimmed))
+            {
+                continue;
+            }
+            let lower = trimmed.to_ascii_lowercase();
+            let vendor = if lower.contains("nvidia") {
+                Some("NVIDIA".into())
+            } else if lower.contains("amd") || lower.contains("radeon") {
+                Some("AMD".into())
+            } else if lower.contains("intel") {
+                Some("Intel".into())
+            } else {
+                None
+            };
+            out.push(fabric_diagnostics::GpuSummary {
+                name: trimmed.to_string(),
+                vendor,
+                driver: None,
+                vram_total_mb: None,
+                vram_free_mb: None,
+            });
+        }
+        out
+    })
+    .clone()
+}
+
+pub fn runtime_summary(root: &Path) -> Option<String> {
+    static CACHE: OnceLock<std::sync::Mutex<std::collections::HashMap<PathBuf, Option<String>>>> =
+        OnceLock::new();
+    let cache = CACHE.get_or_init(Default::default);
+    if let Some(hit) = cache
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(root)
+        .cloned()
+    {
+        return hit;
+    }
+    let variant = crate::provision::read_package_meta_variant(root);
+    let ready = paths::runtime_ready(root);
+    let computed = if let Some(py) = paths::runtime_python(root) {
+        let probe = "import sys\nparts=[f'Python {sys.version.split()[0]}']\ntry:\n import torch\n parts.append(f'PyTorch {torch.__version__}')\n if getattr(torch.version,'cuda',None): parts.append(f'CUDA {torch.version.cuda}')\nexcept Exception: pass\ntry:\n import torch_directml\n parts.append('DirectML')\nexcept Exception: pass\nprint(', '.join(parts))\n";
+        let mut cmd = std::process::Command::new(&py);
+        cmd.args(["-c", probe]);
+        let probed = run_command_with_timeout(cmd, 2500)
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+        match (probed, variant.as_deref().filter(|s| !s.is_empty())) {
+            (Some(p), Some(v)) => Some(format!("{v}, {p}")),
+            (Some(p), None) => Some(p),
+            (None, Some(v)) => Some(format!("{v} (ready={ready})")),
+            (None, None) => Some(format!("ready={ready}")),
+        }
+    } else {
+        match variant.as_deref().filter(|s| !s.is_empty()) {
+            Some(v) => Some(format!("{v} (ready={ready})")),
+            None => Some(format!("ready={ready}")),
+        }
+    };
+    cache
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(root.to_path_buf(), computed.clone());
+    computed
+}
+
+fn audio_summary(st: &Value) -> Option<String> {
+    let sv = |k: &str| {
+        st.get(k)
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+    };
+    let mut parts = Vec::new();
+    if let Some(api) = sv("sg_hostapi") {
+        parts.push(api.to_string());
+    }
+    if let (Some(inp), Some(out)) = (sv("sg_input_device"), sv("sg_output_device")) {
+        parts.push(format!("{inp} -> {out}"));
+    } else if let Some(inp) = sv("sg_input_device") {
+        parts.push(format!("in={inp}"));
+    } else if let Some(out) = sv("sg_output_device") {
+        parts.push(format!("out={out}"));
+    }
+    let asio = crate::crash::asio_drivers();
+    if !asio.is_empty() {
+        parts.push(format!("ASIO: {}", asio.join(", ")));
+    }
+    (!parts.is_empty()).then(|| parts.join("; "))
+}
+
+fn feature_to_channel(feature_hint: Option<&str>) -> Option<&'static str> {
+    match feature_hint.map(str::trim).unwrap_or("").to_ascii_lowercase().as_str() {
+        "training" | "train" => Some(crate::logging::CH_TRAIN),
+        "voicechange" | "sts" | "recording" => Some(crate::logging::CH_STS),
+        "tts" => Some(crate::logging::CH_TTS),
+        "separation" | "separate" => Some(crate::logging::CH_SEPARATE),
+        "realtimevoicechange" | "enginestart" | "worker" => Some(crate::logging::CH_WORKER),
+        _ => None,
+    }
+}
+
+fn community_logs_for_zip(logs: &Path, feature_hint: Option<&str>) -> Vec<PathBuf> {
+    const PER_CHANNEL: usize = 3;
+    let mut channels: Vec<&'static str> = Vec::new();
+    if let Some(primary) = feature_to_channel(feature_hint) {
+        channels.push(primary);
+    }
+    for &ch in crate::logging::CHANNELS {
+        if !channels.contains(&ch) {
+            channels.push(ch);
+        }
+    }
+    let mut out = Vec::new();
+    for ch in channels {
+        let mut files = Vec::new();
+        collect_log_files(&logs.join(ch), &mut files);
+        sort_newest(&mut files);
+        out.extend(files.into_iter().take(PER_CHANNEL));
+    }
+    if let Ok(rd) = std::fs::read_dir(logs) {
+        let mut flat: Vec<PathBuf> = rd
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.is_file() && is_log_file(p))
+            .collect();
+        sort_newest(&mut flat);
+        out.extend(flat.into_iter().take(PER_CHANNEL));
+    }
+    out
+}
+
+/// Normalize a relative log path for the community archive:
+/// - Rename rotated `.log.<n>` files to `.<n>.log` so the extension matches `.log`.
+/// - Cap directory depth to `<= 4` segments total (including `logs/` and filename).
+fn normalize_community_log_arc(rel: &str) -> String {
+    let mut parts: Vec<String> = rel
+        .replace('\\', "/")
+        .split('/')
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && *s != "." && *s != "..")
+        .map(String::from)
+        .collect();
+    if parts.is_empty() {
+        return "logs/unknown.log".into();
+    }
+    if let Some(last) = parts.last_mut() {
+        let lower = last.to_ascii_lowercase();
+        if let Some(idx) = lower.rfind(".log.") {
+            let suffix = &last[idx + 5..];
+            if !suffix.is_empty() && suffix.bytes().all(|b| b.is_ascii_digit()) {
+                let stem = &last[..idx];
+                *last = format!("{stem}.{suffix}.log");
+            }
+        }
+    }
+    // `logs/` + at most 3 components = max 4 path segments total.
+    if parts.len() > 3 {
+        let first = parts[0].clone();
+        let tail = parts[1..].join("_");
+        parts = vec![first, tail];
+    }
+    format!("logs/{}", parts.join("/"))
+}
+
+/// Build a structured, scrubbed `DiagnosticSummary` (Schema v1, <= 8 KiB JSON).
+pub fn build_diagnostic_summary(
+    root: &Path,
+    diag_override: Option<&fabric_diagnostics::Diagnostic>,
+    title_override: Option<&str>,
+    feature_hint: Option<&str>,
+) -> fabric_diagnostics::DiagnosticSummary {
+    let st = worker::status_for_ui(root);
+    let diag = diag_override
+        .cloned()
+        .or_else(crate::diagnostics::last_failure);
+    let findings: Vec<fabric_diagnostics::FindingSummary> = crate::selfcheck::run(root)
+        .into_iter()
+        .map(|f| fabric_diagnostics::FindingSummary {
+            code: f.code.to_string(),
+            severity: f.level.to_string(),
+            summary: f.title,
+        })
+        .collect();
+    let free_disk_mb = paths::free_space_bytes(root).map(|b| b / (1024 * 1024));
+    let effective_feature = feature_hint.map(String::from).or_else(|| {
+        diag.as_ref().map(|d| format!("{:?}", d.scope.feature).to_ascii_lowercase())
+    });
+
+    let mut files = vec!["summary.json".to_string(), "info.json".to_string()];
+    if paths::inuse_config_path(root).is_file() {
+        files.push("configs/inuse/config.json".into());
+    }
+    if crate::protocol::status_path(root).is_file() {
+        files.push("runtime_control/status.json".into());
+    }
+    let logs = paths::logs_dir(root);
+    let mut seen_files = std::collections::HashSet::new();
+    for f in &files {
+        seen_files.insert(f.to_ascii_lowercase());
+    }
+    for p in community_logs_for_zip(&logs, effective_feature.as_deref()) {
+        if files.len() >= 64 {
+            break;
+        }
+        let rel = p
+            .strip_prefix(&logs)
+            .map(|r| r.to_string_lossy().replace('\\', "/"))
+            .unwrap_or_else(|_| {
+                p.file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into_owned()
+            });
+        let arc = normalize_community_log_arc(&rel);
+        if seen_files.insert(arc.to_ascii_lowercase()) {
+            files.push(arc);
+        }
+    }
+
+    let (error_code, error_id, stage, fingerprint, error_title, excerpt) = match diag {
+        Some(ref d) => {
+            let stg = d
+                .scope
+                .stage
+                .clone()
+                .or_else(|| Some(format!("{:?}", d.scope.feature).to_ascii_lowercase()));
+            let fp = fabric_diagnostics::error_fingerprint(
+                "rvc-fabric",
+                &d.code,
+                stg.as_deref(),
+                &d.detail.text,
+            );
+            let title = title_override
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(String::from)
+                .unwrap_or_else(|| crate::i18n::t(&d.title.key));
+            let ex = (!d.detail.text.trim().is_empty()).then(|| d.detail.text.clone());
+            (
+                Some(d.code.clone()),
+                Some(d.error_id.clone()),
+                stg,
+                Some(fp),
+                Some(title),
+                ex,
+            )
+        }
+        None => {
+            let err = st
+                .get("error")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(String::from);
+            let title = title_override
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(String::from);
+            (None, None, effective_feature, None, title, err)
+        }
+    };
+
+    let mut summary = fabric_diagnostics::DiagnosticSummary {
+        schema_version: fabric_diagnostics::SUMMARY_SCHEMA_VERSION,
+        app_id: "rvc-fabric".into(),
+        app_name: "RVC Fabric".into(),
+        app_version: crate::update::APP_VERSION.into(),
+        variant: crate::provision::read_package_meta_variant(root),
+        os: windows_os_version(),
+        arch: std::env::consts::ARCH.into(),
+        ram_mb: system_ram_mb(),
+        free_disk_mb,
+        gpu: gpu_summaries(),
+        runtime: runtime_summary(root),
+        audio: audio_summary(&st),
+        error_code,
+        error_id,
+        stage,
+        fingerprint,
+        error_title,
+        excerpt,
+        findings,
+        files,
+    };
+    summary.scrub(&fabric_diagnostics::ScrubContext::from_env());
+    summary
+}
+
+/// Pure-text bounded community diagnostic zip (`3A`: zero `shots/` images,
+/// newest 3 logs per channel prioritized by failing feature, 128 KiB head + 128 KiB tail,
+/// full multi-pass scrubbing, hard-capped under 4 MiB).
+pub fn build_community_diagnostic_zip(
+    root: &Path,
+    summary: &fabric_diagnostics::DiagnosticSummary,
+    feature_hint: Option<&str>,
+    user_description: Option<&str>,
+) -> Result<Vec<u8>, String> {
+    const COMMUNITY_LOG_HEAD: usize = 128 * 1024;
+    const COMMUNITY_LOG_TAIL: usize = 128 * 1024;
+    const MAX_ZIP_BYTES: usize = 4 * 1024 * 1024;
+    const MAX_ZIP_ENTRIES: usize = 64;
+    const MAX_ZIP_DEPTH: usize = 4;
+    // Soft budget of uncompressed text so deflated archive stays well under 4 MiB.
+    const SOFT_TEXT_BUDGET: usize = 10 * 1024 * 1024;
+
+    let mut entries: Vec<(String, String)> = Vec::new();
+    let mut seen_arcs = std::collections::HashSet::<String>::new();
+    fn push_entry(
+        entries: &mut Vec<(String, String)>,
+        seen_arcs: &mut std::collections::HashSet<String>,
+        arc: String,
+        text: String,
+    ) {
+        if entries.len() >= MAX_ZIP_ENTRIES || arc.split('/').count() > MAX_ZIP_DEPTH {
+            return;
+        }
+        if !seen_arcs.insert(arc.to_ascii_lowercase()) {
+            return;
+        }
+        // Strip NUL bytes so server-side pure-text validators never reject logs.
+        entries.push((arc, text.replace('\0', "")));
+    }
+
+    let summary_json = summary.to_bounded_json().map_err(|e| e.to_string())?;
+    push_entry(&mut entries, &mut seen_arcs, "summary.json".into(), summary_json);
+
+    if let Some(desc) = user_description.map(str::trim).filter(|s| !s.is_empty()) {
+        let report = UserReport {
+            description: desc.to_string(),
+            shots: Vec::new(),
+        };
+        let clean_report = scrub_diagnostic_text(
+            &serde_json::to_string_pretty(&report.sanitized()).unwrap_or_default(),
+        );
+        push_entry(&mut entries, &mut seen_arcs, "report.json".into(), clean_report);
+    }
+
+    let cfg = config::read(root);
+    let info = json!({
+        "app_version": crate::update::APP_VERSION,
+        "os": windows_os_version(),
+        "arch": std::env::consts::ARCH,
+        "ram_mb": system_ram_mb(),
+        "free_disk_mb": paths::free_space_bytes(root).map(|b| b / (1024 * 1024)),
+        "product_root": root.to_string_lossy(),
+        "runtime_ready": paths::runtime_ready(root),
+        "gpus": crate::provision::list_gpus(),
+        "nvidia_gpus": crate::provision::list_nvidia_gpus(),
+        "installed_variant": crate::provision::read_package_meta_variant(root),
+        "engine_core_missing": crate::engine_assets::engine_core_missing(root),
+        "vbcable_installed": crate::engine_assets::vbcable_installed(),
+        "worker_alive": worker::is_worker_alive(root),
+        "status": worker::status_for_ui(root),
+        "config": Value::Object(cfg.clone()),
+        "delay_estimate": delay_estimate(&cfg),
+        "findings": crate::selfcheck::run(root),
+        "generated_at": now_stamp(),
+    });
+    push_entry(
+        &mut entries,
+        &mut seen_arcs,
+        "info.json".into(),
+        scrub_diagnostic_text(&serde_json::to_string_pretty(&info).unwrap_or_default()),
+    );
+
+    for (arc, path) in [
+        ("configs/inuse/config.json", paths::inuse_config_path(root)),
+        (
+            "runtime_control/status.json",
+            crate::protocol::status_path(root),
+        ),
+    ] {
+        if let Ok(raw) = std::fs::read_to_string(&path) {
+            push_entry(&mut entries, &mut seen_arcs, arc.into(), scrub_diagnostic_text(&raw));
+        }
+    }
+
+    let logs = paths::logs_dir(root);
+    let mut text_bytes: usize = entries.iter().map(|(_, v)| v.len()).sum();
+    for p in community_logs_for_zip(&logs, feature_hint) {
+        if text_bytes >= SOFT_TEXT_BUDGET || entries.len() >= MAX_ZIP_ENTRIES {
+            break;
+        }
+        let rel = p
+            .strip_prefix(&logs)
+            .map(|r| r.to_string_lossy().replace('\\', "/"))
+            .unwrap_or_else(|_| {
+                p.file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into_owned()
+            });
+        let arc = normalize_community_log_arc(&rel);
+        let raw = clip_log(&p, COMMUNITY_LOG_HEAD, COMMUNITY_LOG_TAIL);
+        let clean = scrub_diagnostic_text(&raw);
+        if text_bytes + clean.len() > SOFT_TEXT_BUDGET {
+            continue;
+        }
+        text_bytes += clean.len();
+        push_entry(&mut entries, &mut seen_arcs, arc, clean);
+    }
+
+    let pack = |slice: &[(String, String)]| -> Result<Vec<u8>, String> {
+        let mut cursor = std::io::Cursor::new(Vec::new());
+        {
+            let mut zip = zip::ZipWriter::new(&mut cursor);
+            let opts: zip::write::FileOptions<'_, ()> =
+                zip::write::FileOptions::default()
+                    .compression_method(zip::CompressionMethod::Deflated);
+            for (arc, text) in slice {
+                zip_text(&mut zip, opts, arc, text)?;
+            }
+            zip.finish().map_err(|e| e.to_string())?;
+        }
+        Ok(cursor.into_inner())
+    };
+
+    let mut limit = entries.len();
+    loop {
+        let bytes = pack(&entries[..limit])?;
+        if bytes.len() <= MAX_ZIP_BYTES || limit <= 2 {
+            if bytes.len() > MAX_ZIP_BYTES {
+                return Err("Diagnostic archive exceeds 4 MiB limit".into());
+            }
+            return Ok(bytes);
+        }
+        limit -= 1;
+    }
 }
 
 fn delay_estimate(cfg: &serde_json::Map<String, Value>) -> Value {
@@ -1585,15 +2211,22 @@ pub fn build_diagnostics(
     let redaction = home_redaction();
     let redaction = redaction.as_ref();
 
-    // 用户自己填的那几行排在最前面：支援打开包第一眼就该看到「谁、什么问题」，
-    // 而不是先去翻三十个日志文件猜。
+    // 用户自己填的那几行排在最前面（同样过一遍脱敏，防止随手粘了密钥/路径）：
     if !report.is_empty() {
         zip_text(
             &mut zip,
             opts,
             "report.json",
-            &serde_json::to_string_pretty(&report.sanitized()).unwrap_or_default(),
+            &redact_user(
+                &serde_json::to_string_pretty(&report.sanitized()).unwrap_or_default(),
+                redaction,
+            ),
         )?;
+    }
+
+    let summary = build_diagnostic_summary(root, None, None, None);
+    if let Ok(summary_json) = summary.to_bounded_json() {
+        zip_text(&mut zip, opts, "summary.json", &summary_json)?;
     }
 
     let cfg = config::read(root);
@@ -2286,5 +2919,94 @@ mod tests {
         acts.sort_unstable();
         acts.dedup();
         assert_eq!(acts.len(), n);
+    }
+
+    #[test]
+    fn community_diagnostic_zip_is_pure_text_scrubbed_and_under_4_mib() {
+        let root = crate::testutil::scratch("community-diag-zip");
+        let _ = std::fs::remove_dir_all(&root);
+        let logs = root.join("User_Data").join("logs").join("train");
+        std::fs::create_dir_all(&logs).unwrap();
+        for i in 0..5 {
+            std::fs::write(
+                logs.join(format!("2026-12-2{i}.log")),
+                format!(
+                    "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.aaa.bbb\n\
+                     path=C:\\Users\\SecretPerson\\data\\{i}.wav\n\
+                     email=alice@example.com\n"
+                ),
+            )
+            .unwrap();
+        }
+        let summary = build_diagnostic_summary(&root, None, Some("Training failed"), Some("train"));
+        let bytes = build_community_diagnostic_zip(
+            &root,
+            &summary,
+            Some("train"),
+            Some("My key is hf_AbCdEfGhIjKlMnOpQrStUvWx"),
+        )
+        .expect("zip build");
+        assert!(bytes.len() <= 4 * 1024 * 1024);
+
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+        let mut names = Vec::new();
+        let mut train_log_count = 0usize;
+        for idx in 0..archive.len() {
+            let mut file = archive.by_index(idx).unwrap();
+            let name = file.name().to_string();
+            assert!(!name.starts_with("shots/"), "unexpected image {name}");
+            if name.starts_with("logs/train/") {
+                train_log_count += 1;
+            }
+            let mut content = String::new();
+            std::io::Read::read_to_string(&mut file, &mut content).unwrap();
+            assert!(!content.contains("SecretPerson"), "leaked username in {name}");
+            assert!(!content.contains("eyJhbGci"), "leaked bearer in {name}");
+            assert!(!content.contains("alice@example.com"), "leaked email in {name}");
+            assert!(!content.contains("hf_AbCdEf"), "leaked hf token in {name}");
+            names.push(name);
+        }
+        assert!(names.contains(&"summary.json".to_string()));
+        assert!(names.contains(&"info.json".to_string()));
+        assert!(names.contains(&"report.json".to_string()));
+        assert!(train_log_count <= 3, "got {train_log_count} train logs");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn community_diagnostic_zip_renames_rotated_logs_strips_nul_and_bounds_depth() {
+        assert_eq!(
+            normalize_community_log_arc("shell/2026-12-30.log.1"),
+            "logs/shell/2026-12-30.1.log"
+        );
+        let deep = normalize_community_log_arc("a/b/c/d/2026-12-30.log.2");
+        assert!(deep.ends_with(".2.log"), "deep={deep}");
+        assert!(deep.split('/').count() <= 4, "deep={deep}");
+
+        let root = crate::testutil::scratch("community-diag-rotated-nul");
+        let _ = std::fs::remove_dir_all(&root);
+        let logs = root.join("User_Data").join("logs").join("shell");
+        std::fs::create_dir_all(&logs).unwrap();
+        std::fs::write(logs.join("2026-12-30.log.1"), b"hello\0world\n").unwrap();
+
+        let summary = build_diagnostic_summary(&root, None, None, None);
+        assert!(summary.files.contains(&"logs/shell/2026-12-30.1.log".to_string()));
+        let bytes = build_community_diagnostic_zip(&root, &summary, None, None).unwrap();
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+        assert!(archive.len() <= 64);
+        let mut saw_renamed = false;
+        for idx in 0..archive.len() {
+            let mut f = archive.by_index(idx).unwrap();
+            assert!(f.name().split('/').count() <= 4);
+            assert!(!f.name().ends_with(".log.1"), "unrenamed {}", f.name());
+            let mut buf = Vec::new();
+            std::io::Read::read_to_end(&mut f, &mut buf).unwrap();
+            assert!(!buf.contains(&0u8), "NUL byte in {}", f.name());
+            if f.name() == "logs/shell/2026-12-30.1.log" {
+                saw_renamed = true;
+            }
+        }
+        assert!(saw_renamed);
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

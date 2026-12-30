@@ -178,6 +178,21 @@ export function MorePage({
     }
   };
 
+  const askInCommunity = async (description: string) => {
+    try {
+      await invoke("community_open_help", {
+        title: null,
+        description: description.trim() || null,
+        diagnostic: null,
+        feature: null,
+      });
+      setDiagOpen(false);
+    } catch (e) {
+      setDiagOpen(false);
+      setBusyMsg(errorWithTitle(e, "s.diagBuildFailed", "other"));
+    }
+  };
+
   const runDiagnostics = async (r: DiagReport) => {
     setDiagOpen(false);
     setBusyMsg(r.withPerf ? t("s.d7ae8f757e") : t("s.56ce781723"));
@@ -558,6 +573,7 @@ export function MorePage({
         open={diagOpen}
         onCancel={() => setDiagOpen(false)}
         onSubmit={(r) => void runDiagnostics(r)}
+        onAskCommunity={askInCommunity}
       />
     </PagePad>
   );

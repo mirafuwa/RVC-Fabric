@@ -664,11 +664,17 @@ export default function App() {
     });
     return () => { void unlisten.then(fn => fn()).catch(() => {}); };
   }, [openCommunity, openDeviceSettings]);
+  const [communitySignInNext, setCommunitySignInNext] = useState<string | null>(null);
+  const [communitySignInNonce, setCommunitySignInNonce] = useState(0);
   useEffect(() => {
     let un: (() => void) | undefined;
-    void listen<{ path?: string | null }>("open-community-path", (e) => {
+    void listen<{ path?: string | null; signInNext?: string | null }>("open-community-path", (e) => {
       setCommunityPath(e.payload?.path || null);
       setCommunityPathNonce((n) => n + 1);
+      if (e.payload?.signInNext) {
+        setCommunitySignInNext(e.payload.signInNext);
+        setCommunitySignInNonce((n) => n + 1);
+      }
       setPage("community");
     }).then((f) => { un = f; });
     return () => dropListen(un);
@@ -1384,6 +1390,8 @@ export default function App() {
                   scrollToDownloads={scrollToDownloads}
                   targetPath={communityPath}
                   targetPathNonce={communityPathNonce}
+                  pendingSignInPath={communitySignInNext}
+                  pendingSignInNonce={communitySignInNonce}
                   overlayOpen={hostOverlayOpen}
                 />
               );

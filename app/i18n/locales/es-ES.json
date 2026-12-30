@@ -1772,7 +1772,7 @@
     "diagDesc": "Descripción del problema",
     "diagDescHint": "Describa qué hizo, qué esperaba y qué ocurrió realmente.",
     "diagPerf": "Ejecutar también una prueba de rendimiento (un minuto aprox.; mide latencia y tiempo de inferencia)",
-    "diagPrivacy": "El paquete contiene registros, ajustes e información del equipo. No incluye audio, modelos de voz ni credenciales. Tu nombre de usuario de Windows se elimina de las rutas.",
+    "diagPrivacy": "Incluye registros, ajustes e información del equipo. Excluye audio, modelos y credenciales; las rutas de usuario, nombres de host y claves se redactan automáticamente.",
     "trainOutDir": "Guardar modelos en",
     "trainOutDefault": "Predeterminado (User_Data/models)",
     "trainOutReset": "Restaurar predeterminado",
@@ -1880,7 +1880,7 @@
     "faqAntivirusA": "La aplicación incluye un entorno Python completo y descomprime y ejecuta muchos scripts, por lo que algunos antivirus lo señalan por comportamiento.\nCuando Windows muestre «Su PC está protegido», pulse «Más información → Ejecutar de todas formas».\nAñada la carpeta de instalación completa a la lista de confianza del antivirus y reinstale. Excluir solo el ejecutable no basta: lo que se pone en cuarentena suelen ser archivos del entorno de ejecución, y el síntoma es un motor que no arranca tras la instalación.",
     "faqDownloadSlowQ": "La descarga del entorno va muy lenta o se corta",
     "faqDownloadSlowH": "Admite reanudación de descargas; al reintentar continuará desde la posición ya descargada.",
-    "faqDownloadSlowA": "Si la descarga se interrumpe, vuelva a pulsar para reanudarla: lo ya descargado no se repite.\nSi el progreso se detiene mucho tiempo, confirme primero que su red puede abrir sitios externos.\nSi aún no descarga, contacte con la comunidad en «Más → Repositorio y redes» para conseguir un paquete sin conexión.",
+    "faqDownloadSlowA": "Si se interrumpe, vuelve a hacer clic para reanudar desde donde quedó.\nSi el progreso se detiene durante mucho tiempo, comprueba tu conexión.\nSi sigue fallando, pide ayuda en la Comunidad dentro de la aplicación.",
     "faqLatencyQ": "¿Por qué existe un retraso apreciable entre hablar y escuchar la voz convertida?",
     "faqLatencyH": "Algo más de trescientos milisegundos es normal",
     "faqLatencyA": "Latencia = tamaño de bloque + fundido cruzado + el retardo propio de la tarjeta de sonido. Con los ajustes por defecto son algo más de trescientos milisegundos. Es inherente a la conversión en tiempo real, no es un fallo.\nPara bajarla, reduce Ajustes → Rendimiento → Tamaño de bloque. A cambio, la tarjeta gráfica trabaja más y hay más cortes.\nLos ajustes de rendimiento solo se aplican al volver a iniciar el cambio de voz.",
@@ -2398,9 +2398,12 @@
     "communityEmbedUnavailable": "No se pudo cargar la página de la comunidad. Comprueba tu conexión y vuelve a intentarlo, o ábrela en el navegador.",
     "communityOpenBrowser": "Abrir en el navegador",
     "monitorLoopbackBlocked": "La monitorización local no puede usar un cable virtual (CABLE Input) ni el dispositivo de salida de voz activo para evitar retroalimentación. Elige auriculares o altavoces.",
-    "diagOpenCommunity": "Ir a la comunidad de Mirafuwa",
-    "diagCopyAndCommunity": "Si sigue fallando, pulsa «Copiar error completo» y publícalo en la comunidad de Mirafuwa dentro de la aplicación.",
-    "communityBack": "Atrás"
+    "diagOpenCommunity": "Generar y pedir ayuda",
+    "diagCopyAndCommunity": "Si el problema continúa, haz clic en Generar y pedir ayuda para abrir una consulta en la comunidad con el diagnóstico redactado, o copia el error completo.",
+    "communityBack": "Atrás",
+    "faqHelpDiagQ": "¿Cómo pedir ayuda si ocurre un error?",
+    "faqHelpDiagH": "Adjunta el diagnóstico redactado y publica en la comunidad",
+    "faqHelpDiagA": "Haz clic en Generar y pedir ayuda desde el aviso de error o en Más -> Paquete de diagnóstico. La aplicación recopila y redacta automáticamente los datos del sistema y los registros recientes, y abre el editor de preguntas de Mirafuwa Community.\nPuedes pegar capturas directamente en el editor y revisar todo antes de publicar."
   },
   "extras": {
     "engineTitle": "Recursos del motor",

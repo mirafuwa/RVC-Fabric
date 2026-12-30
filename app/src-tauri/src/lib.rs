@@ -4166,6 +4166,7 @@ pub fn run() {
             community_embed::community_bridge_active_installs,
             community_embed::community_stage_publish_draft,
             community_embed::community_stage_voice_publish,
+            community_embed::community_open_help,
             reveal_user_dir,
             telemetry_tick,
             close_finish,

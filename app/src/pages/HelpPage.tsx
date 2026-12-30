@@ -214,6 +214,11 @@ function buildFaq(): { q: string; hint: string; a: string }[] {
       a: t("s.faqOfflineA"),
     },
     {
+      q: t("s.faqHelpDiagQ"),
+      hint: t("s.faqHelpDiagH"),
+      a: t("s.faqHelpDiagA"),
+    },
+    {
       q: t("s.c96a64f150"),
       hint: t("s.8d5976502c"),
       a: [

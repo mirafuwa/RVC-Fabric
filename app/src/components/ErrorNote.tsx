@@ -47,14 +47,18 @@ export function resolveDiagnosticError({
   if (!text && !diagnostic) return null;
   const value = diagnostic ?? diagnosticOf(text) ?? legacyDiagnostic(text, feature);
   const ignored = value.code === "diag.cancelled" || value.code === "diag.recovered";
-  const actions = actionsFor(value, localOnly ? {} : diagnosticActions(onEditTrainingCopy));
+  const content = contentFor(value, feature);
+  const actions = actionsFor(
+    value,
+    localOnly ? {} : diagnosticActions(onEditTrainingCopy, { diagnostic: value, title: content.title }),
+  );
   if (extraActions?.length) {
     actions.unshift(...extraActions.map((a) => ({ label: a.label, run: async () => { await a.run(); } })));
   }
   if (extraAction) {
     actions.unshift({ label: extraAction.label, run: async () => { await extraAction.run(); } });
   }
-  return { value, ignored, content: contentFor(value, feature), actions };
+  return { value, ignored, content, actions };
 }
 
 export function ErrorNote({

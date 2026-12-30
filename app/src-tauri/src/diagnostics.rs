@@ -9,6 +9,27 @@ use std::{
 };
 
 static NEXT: AtomicU64 = AtomicU64::new(1);
+static LAST_FAILURE: std::sync::OnceLock<std::sync::Mutex<Option<Diagnostic>>> =
+    std::sync::OnceLock::new();
+
+pub fn record_last_failure(d: &Diagnostic) {
+    if !d.is_failure() {
+        return;
+    }
+    let mut slot = LAST_FAILURE
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    *slot = Some(d.clone());
+}
+
+pub fn last_failure() -> Option<Diagnostic> {
+    LAST_FAILURE
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+}
 
 pub fn error_id() -> String {
     format!(
@@ -81,14 +102,16 @@ pub fn failure(evidence: Evidence, message: String) -> CommandError {
         evidence.source_code.as_deref(),
         &evidence.source_params,
     );
-    // Keep the exact context alongside the raw chain for copy/support. Do not feed
-    // request paths, device names or user input back into the text classifier.
-    diagnostic.detail.text = format!(
+    // Keep the exact context alongside the raw chain for copy/support, scrubbed for PII/secrets.
+    // Do not feed request paths, device names or user input back into the text classifier.
+    let raw_detail = format!(
         "{}\n\n{}",
         evidence.text,
         serde_json::to_string_pretty(&evidence).expect("evidence JSON")
     );
+    diagnostic.detail.text = fabric_diagnostics::scrub_text_env(&raw_detail);
     log_failure(&diagnostic);
+    record_last_failure(&diagnostic);
     CommandError {
         message,
         message_code: evidence.source_code,
@@ -293,14 +316,18 @@ impl LogSlice {
             failure(e, raw)
         });
         // A worker diagnostic already has the correctly scoped raw evidence.
-        // Append the current process log for support without reclassifying it.
+        // Append the current process log (scrubbed) for support without reclassifying it.
+        let clean_text = fabric_diagnostics::scrub_text_env(&text);
         error
             .diagnostic
             .detail
             .text
-            .push_str(&format!("\n\n{text}"));
+            .push_str(&format!("\n\n{clean_text}"));
         error.diagnostic.detail.truncated |= truncated;
-        error.diagnostic.detail.log_ref = Some(self.path.to_string_lossy().into_owned());
+        error.diagnostic.detail.log_ref = Some(fabric_diagnostics::scrub_text_env(
+            &self.path.to_string_lossy(),
+        ));
+        record_last_failure(&error.diagnostic);
         crate::logging::note_run(&self.path, &error.encoded());
         error.encoded()
     }

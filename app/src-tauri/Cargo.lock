@@ -1864,7 +1864,7 @@ dependencies = [
 [[package]]
 name = "fabric-diagnostics"
 version = "0.1.0"
-source = "git+https://github.com/mirafuwa/fabric-diagnostics.git?rev=0ebce9a88ccfb50b98c9455b41b4bee1773f4c9e#0ebce9a88ccfb50b98c9455b41b4bee1773f4c9e"
+source = "git+https://github.com/mirafuwa/fabric-diagnostics.git?rev=e80a135ee0af31942daf75b7e6cc8bd0627a1950#e80a135ee0af31942daf75b7e6cc8bd0627a1950"
 dependencies = [
  "serde",
  "serde_json",

@@ -1772,7 +1772,7 @@
     "diagDesc": "What went wrong",
     "diagDescHint": "Describe what you did, what you expected, and what actually happened.",
     "diagPerf": "Also run a performance test (about one minute; measures latency and inference time)",
-    "diagPrivacy": "The bundle holds logs, settings and machine information. It contains no audio, voice models or credentials. Your Windows username is removed from every path.",
+    "diagPrivacy": "Includes logs, settings, and system info. Excludes audio, voice models, and credentials; user paths, hostnames, and tokens are redacted automatically.",
     "trainOutDir": "Save models to",
     "trainOutDefault": "Default (User_Data/models)",
     "trainOutReset": "Restore default",
@@ -1880,7 +1880,7 @@
     "faqAntivirusA": "The app ships a full Python runtime environment and unpacks and runs many scripts, which some antivirus tools flag by behavior.\nWhen Windows shows “Protected your PC”, click “More info → Run anyway”.\nAdd the entire install folder to your antivirus trust list, then reinstall. Excluding only the main executable is not enough: what gets quarantined is usually runtime environment files, and the symptom is an engine that won’t start after installation.",
     "faqDownloadSlowQ": "The runtime environment download is slow or keeps stopping",
     "faqDownloadSlowH": "Resumable downloads are supported; retrying will continue from where the download left off.",
-    "faqDownloadSlowA": "If the download is interrupted, click again to resume. Completed portions are not redownloaded.\nIf progress stalls for a long time, first confirm that your network can reach external sites.\nIf it still will not download, contact the community under “More → Repo & socials” for an offline package.",
+    "faqDownloadSlowA": "Click again after an interruption to resume from where it stopped.\nIf progress stalls for a long time, check your network access.\nIf downloads still fail, ask in the in-app Community for help or offline packages.",
     "faqLatencyQ": "Why is there a noticeable delay between speaking and hearing the converted voice?",
     "faqLatencyH": "Around three hundred milliseconds is normal",
     "faqLatencyA": "Latency = block size + crossfade + the sound card's own delay. At the default settings that is a little over three hundred milliseconds. It is inherent to real-time conversion, not a fault.\nTo lower it, reduce Settings → Performance → Block size. The cost is more load on the graphics card and a greater chance of dropouts.\nPerformance settings only take effect after starting conversion again.",
@@ -2398,9 +2398,12 @@
     "communityEmbedUnavailable": "Community page could not be loaded. Check your connection and retry, or open it in a browser.",
     "communityOpenBrowser": "Open in browser",
     "monitorLoopbackBlocked": "Local monitoring cannot use a virtual cable (CABLE Input) or the active voice output device, as this causes an audio feedback loop. Choose headphones or speakers instead.",
-    "diagOpenCommunity": "Open Mirafuwa Community",
-    "diagCopyAndCommunity": "If it still fails, click \"Copy full error\" and post it in the in-app Mirafuwa Community.",
-    "communityBack": "Back"
+    "diagOpenCommunity": "Generate & Ask Community",
+    "diagCopyAndCommunity": "If it still fails, click Generate & Ask Community to open a community post with redacted diagnostics attached, or copy the full error to ask in the in-app Community.",
+    "communityBack": "Back",
+    "faqHelpDiagQ": "How do I ask for help when something fails?",
+    "faqHelpDiagH": "Attach redacted diagnostics and post in the in-app Community",
+    "faqHelpDiagA": "Click Generate & Ask Community in any error dialog or under More -> Diagnostics bundle. The app automatically collects and redacts system info and recent logs, then opens the in-app Mirafuwa Community question composer.\nYou can paste screenshots directly in the post editor and review or edit everything before publishing."
   },
   "extras": {
     "engineTitle": "Engine resources",

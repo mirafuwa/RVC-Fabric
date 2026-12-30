@@ -1772,7 +1772,7 @@
     "diagDesc": "Description du problème",
     "diagDescHint": "Décrivez ce que vous avez fait, le résultat attendu et le résultat réel.",
     "diagPerf": "Exécuter aussi un test de performance (environ une minute ; mesure la latence et le temps d'inférence)",
-    "diagPrivacy": "Le pack contient les journaux, les réglages et des informations sur la machine. Il ne contient ni audio, ni modèles de voix, ni identifiants. Votre nom d'utilisateur Windows est retiré des chemins.",
+    "diagPrivacy": "Inclut les journaux, réglages et informations système. Exclut l'audio, les modèles et identifiants ; chemins utilisateur, noms d'hôte et jetons sont masqués automatiquement.",
     "trainOutDir": "Enregistrer les modèles dans",
     "trainOutDefault": "Par défaut (User_Data/models)",
     "trainOutReset": "Rétablir par défaut",
@@ -1880,7 +1880,7 @@
     "faqAntivirusA": "L'application embarque un environnement Python complet et décompresse puis exécute de nombreux scripts, ce que certains antivirus signalent par comportement.\nQuand Windows affiche « Votre PC est protégé », cliquez sur « Plus d’informations → Exécuter quand même ».\nAjoutez tout le dossier d'installation à la liste de confiance de l'antivirus, puis réinstallez. N'exclure que l'exécutable ne suffit pas : ce qui est mis en quarantaine, ce sont généralement les fichiers de l'environnement d'exécution, et le symptôme est un moteur qui ne démarre pas après l'installation.",
     "faqDownloadSlowQ": "Le téléchargement de l'environnement est lent ou s'interrompt",
     "faqDownloadSlowH": "La reprise de téléchargement est prise en charge ; une nouvelle tentative reprendra à partir des données déjà reçues.",
-    "faqDownloadSlowA": "Si le téléchargement s'interrompt, cliquez à nouveau pour reprendre. Les parties terminées ne sont pas retéléchargées.\nSi la progression reste bloquée longtemps, vérifiez d'abord que votre réseau accède aux sites externes.\nSi le téléchargement échoue toujours, contactez la communauté dans « Plus → Dépôt et réseaux » pour obtenir un paquet hors ligne.",
+    "faqDownloadSlowA": "En cas d'interruption, cliquez de nouveau pour reprendre le téléchargement.\nSi la progression reste bloquée, vérifiez votre connexion réseau.\nSi le problème persiste, demandez de l'aide dans la Communauté intégrée.",
     "faqLatencyQ": "Pourquoi y a-t-il un décalage perceptible entre le moment où je parle et celui où j'entends la voix convertie ?",
     "faqLatencyH": "Un peu plus de trois cents millisecondes, c'est normal",
     "faqLatencyA": "Latence = taille du bloc + fondu enchaîné + le retard propre de la carte son. Avec les réglages par défaut, cela fait un peu plus de trois cents millisecondes. C'est inhérent à la conversion en temps réel, ce n'est pas un défaut.\nPour la réduire, diminuez Paramètres → Performances → Taille du bloc. En contrepartie, la carte graphique travaille davantage et les coupures deviennent plus probables.\nLes réglages de performances ne prennent effet qu'au prochain lancement du changement de voix.",
@@ -2398,9 +2398,12 @@
     "communityEmbedUnavailable": "Impossible de charger la page de la communauté. Vérifiez votre connexion et réessayez, ou ouvrez-la dans le navigateur.",
     "communityOpenBrowser": "Ouvrir dans le navigateur",
     "monitorLoopbackBlocked": "Le retour local ne peut pas utiliser un câble virtuel (CABLE Input) ni le périphérique de sortie vocale actif afin d'éviter un larsen. Choisissez un casque ou des haut-parleurs.",
-    "diagOpenCommunity": "Ouvrir la communauté Mirafuwa",
-    "diagCopyAndCommunity": "Si le problème persiste, cliquez sur « Copier l'erreur complète » puis publiez-le dans la communauté Mirafuwa intégrée.",
-    "communityBack": "Retour"
+    "diagOpenCommunity": "Générer et demander de l'aide",
+    "diagCopyAndCommunity": "Si le problème persiste, cliquez sur Générer et demander de l'aide pour ouvrir un sujet avec le diagnostic masqué, ou copiez l'erreur complète dans la communauté.",
+    "communityBack": "Retour",
+    "faqHelpDiagQ": "Comment demander de l'aide en cas d'erreur ?",
+    "faqHelpDiagH": "Joignez un diagnostic masqué dans la communauté intégrée",
+    "faqHelpDiagA": "Cliquez sur Générer et demander de l'aide dans une boîte d'erreur ou dans Autres -> Pack de diagnostic. L'application collecte et masque automatiquement les informations système et les journaux récents, puis ouvre la page de question de Mirafuwa Community.\nVous pouvez coller des captures directement dans l'éditeur et tout relire avant de publier."
   },
   "extras": {
     "engineTitle": "Ressources moteur",
