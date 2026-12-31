@@ -661,10 +661,19 @@ export function AudioPage({ onOpenDeviceSettings }: Props = {}) {
                   <Btn disabled={busy || !outputName || unplayable(selectedAsset)} onClick={() => startVoice("overlay")}>{t("audio.overlayToVoice")}</Btn>
                 </Tooltip>
               </div>
-              <div className="flex items-center gap-3 text-[12.5px] text-[var(--meta)]">{t("audio.localOutput")}
-                <div>
-                  <Select value={deviceId} options={[{ id: "", label: t("audio.deviceUnselected") }, ...devices.map((device) => ({ id: device.id, label: device.name }))]}
-                    onChange={changeDevice} width={200} ariaLabel={t("audio.localOutput")} />
+              <div className="flex items-center gap-3 text-[12.5px] text-[var(--meta)] min-w-0">
+                <span className="shrink-0 whitespace-nowrap">{t("audio.localOutput")}</span>
+                <div className="flex-1 min-w-0">
+                  <Select
+                    full
+                    value={deviceId}
+                    options={[
+                      { id: "", label: t("audio.deviceUnselected") },
+                      ...devices.map((device) => ({ id: device.id, label: device.name, title: device.name })),
+                    ]}
+                    onChange={changeDevice}
+                    ariaLabel={t("audio.localOutput")}
+                  />
                 </div>
               </div>
               {preview && preview.state !== "idle" ? <div className="text-[12.5px] text-[var(--meta)]">
