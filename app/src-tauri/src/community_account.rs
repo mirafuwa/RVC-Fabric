@@ -251,17 +251,20 @@ enum AvatarFetch {
     Failed,
 }
 
-async fn fetch_community_avatar(site_base: &::reqwest::Url, author_id: &str) -> AvatarFetch {
+async fn fetch_community_avatar(site_base: &::reqwest::Url, bearer: &str) -> AvatarFetch {
+    if bearer.trim().is_empty() {
+        return AvatarFetch::Failed;
+    }
     let Ok(client) = ::reqwest::Client::builder()
         .user_agent(crate::community_catalog::USER_AGENT)
         .redirect(::reqwest::redirect::Policy::none())
-        .timeout(std::time::Duration::from_secs(3))
+        .timeout(std::time::Duration::from_secs(4))
         .build()
     else {
         return AvatarFetch::Failed;
     };
-    let url = crate::community_catalog::endpoint(site_base, &["users", author_id]);
-    let Ok(response) = client.get(url).send().await else {
+    let url = crate::community_catalog::endpoint(site_base, &["me", "role"]);
+    let Ok(response) = client.get(url).bearer_auth(bearer).send().await else {
         return AvatarFetch::Failed;
     };
     if !response.status().is_success() {
@@ -273,7 +276,7 @@ async fn fetch_community_avatar(site_base: &::reqwest::Url, author_id: &str) -> 
     let Ok(body) = serde_json::from_str::<Value>(&text) else {
         return AvatarFetch::Failed;
     };
-    match body.pointer("/user/avatar").and_then(Value::as_str) {
+    match body.get("avatar").and_then(Value::as_str) {
         Some(raw) => match resolve_community_avatar_url(raw, site_base) {
             Some(resolved) => AvatarFetch::Found(resolved),
             None => AvatarFetch::Empty,
@@ -282,7 +285,7 @@ async fn fetch_community_avatar(site_base: &::reqwest::Url, author_id: &str) -> 
     }
 }
 
-async fn enrich_community_avatar(profile: &mut Value, previous: Option<&Value>) {
+async fn enrich_community_avatar(profile: &mut Value, bearer: &str, previous: Option<&Value>) {
     let Some(author_id) = profile["id"]
         .as_str()
         .map(str::trim)
@@ -301,9 +304,12 @@ async fn enrich_community_avatar(profile: &mut Value, previous: Option<&Value>) 
         }
     }
     #[cfg(test)]
-    let fetched = AvatarFetch::Failed;
+    let fetched = {
+        let _ = bearer;
+        AvatarFetch::Failed
+    };
     #[cfg(not(test))]
-    let fetched = fetch_community_avatar(&community_site_base(), &author_id).await;
+    let fetched = fetch_community_avatar(&community_site_base(), bearer).await;
     if let Some(obj) = profile.as_object_mut() {
         match fetched {
             AvatarFetch::Found(url) => {
@@ -531,7 +537,7 @@ async fn sign_in(app: tauri::AppHandle) -> ApiResult {
         "name": name.unwrap_or("Mirafuwa ID"),
     });
     if !CANCEL.load(Ordering::Acquire) {
-        enrich_community_avatar(&mut profile, None).await;
+        enrich_community_avatar(&mut profile, token.access_token().secret(), None).await;
     }
     let refresh = token
         .refresh_token()
@@ -599,8 +605,12 @@ fn profile_after_user_info<E: std::error::Error + 'static>(
 }
 async fn current() -> ApiResult {
     let mut cached = cache().lock().await;
-    if let Some(session) = cached.as_ref() {
+    if let Some(session) = cached.as_mut() {
         if session.checked.elapsed() < std::time::Duration::from_secs(60) {
+            if session.profile["avatarUrl"].as_str().is_none() && !session.access.is_empty() {
+                let token = session.access.clone();
+                enrich_community_avatar(&mut session.profile, &token, None).await;
+            }
             return Ok(json!({"profile":session.profile,"offline":false}));
         }
     }
@@ -707,7 +717,7 @@ async fn refresh_session(issuer: String, cached: &mut Option<Session>) -> ApiRes
         return Ok(current);
     }
     let mut profile = current["profile"].clone();
-    enrich_community_avatar(&mut profile, Some(&saved.profile)).await;
+    enrich_community_avatar(&mut profile, token.access_token().secret(), Some(&saved.profile)).await;
     saved.profile = profile.clone();
     save(&saved)?;
     *cached = Some(Session::new(saved.profile.clone(), &token));
@@ -1300,32 +1310,54 @@ mod status_tests {
     }
 
     #[tokio::test]
-    async fn fetch_community_avatar_reads_user_avatar_field() {
+    async fn fetch_community_avatar_reads_me_role_avatar_field() {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
-        let app = Router::new()
-            .route(
-                "/v1/community/site/users/u-relative",
-                get(|| async { Json(json!({ "user": { "id": "u-relative", "avatar": "avatars/uuid-1" } })) }),
-            )
-            .route(
-                "/v1/community/site/users/u-empty",
-                get(|| async { Json(json!({ "user": { "id": "u-empty", "avatar": null } })) }),
-            );
+        let app = Router::new().route(
+            "/v1/community/site/me/role",
+            get(|headers: axum::http::HeaderMap| async move {
+                let auth = headers
+                    .get(axum::http::header::AUTHORIZATION)
+                    .and_then(|v| v.to_str().ok())
+                    .unwrap_or("");
+                match auth {
+                    "Bearer tok-avatar" => (
+                        axum::http::StatusCode::OK,
+                        Json(json!({ "uid": 108, "avatar": "avatars/uuid-1" })),
+                    ),
+                    "Bearer tok-empty" => (
+                        axum::http::StatusCode::OK,
+                        Json(json!({ "uid": 109, "avatar": null })),
+                    ),
+                    "Bearer tok-err" => (
+                        axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                        Json(json!({ "error": "boom" })),
+                    ),
+                    _ => (
+                        axum::http::StatusCode::UNAUTHORIZED,
+                        Json(json!({ "error": "unauthorized" })),
+                    ),
+                }
+            }),
+        );
         let server = tokio::spawn(async move {
             axum::serve(listener, app).await.unwrap();
         });
         let base = ::reqwest::Url::parse(&format!("http://{addr}/v1/community/site")).unwrap();
         assert_eq!(
-            fetch_community_avatar(&base, "u-relative").await,
+            fetch_community_avatar(&base, "tok-avatar").await,
             AvatarFetch::Found(format!("http://{addr}/v1/community/site/avatars/uuid-1"))
         );
         assert_eq!(
-            fetch_community_avatar(&base, "u-empty").await,
+            fetch_community_avatar(&base, "tok-empty").await,
             AvatarFetch::Empty
         );
         assert_eq!(
-            fetch_community_avatar(&base, "u-missing").await,
+            fetch_community_avatar(&base, "tok-unauth").await,
+            AvatarFetch::Failed
+        );
+        assert_eq!(
+            fetch_community_avatar(&base, "tok-err").await,
             AvatarFetch::Failed
         );
         server.abort();
