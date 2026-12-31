@@ -409,7 +409,29 @@ fn community_bridge_request_sign_in(app: AppHandle, next: Option<String>) -> Val
 }
 
 /// Returns true for community routes that redirect to `/auth/sign-in` when anonymous.
-pub fn is_auth_gated_path(path: &str) -> bool {
+pub fn should_navigate_path(
+    explicit_path: bool,
+    reload: bool,
+    last_target_path: Option<&str>,
+    target_path: &str,
+) -> bool {
+    explicit_path || (reload && last_target_path != Some(target_path))
+}
+
+fn should_exchange_sso(
+    explicit_path: bool,
+    reload: bool,
+    explicit_sign_out: bool,
+    was_signed_in: bool,
+    has_token: bool,
+    target_path: &str,
+) -> bool {
+    !explicit_sign_out
+        && (reload
+            || (explicit_path && is_auth_gated_path(target_path) && !was_signed_in && has_token))
+}
+
+fn is_auth_gated_path(path: &str) -> bool {
     let raw = path.split(['?', '#']).next().unwrap_or("").trim();
     let trimmed = raw.trim_end_matches('/').to_ascii_lowercase();
     if trimmed.is_empty() {
@@ -642,10 +664,15 @@ pub async fn community_webview_sync(
         if let Some(wv) = existing {
             let _ = wv.set_position(pos);
             let _ = wv.set_size(size);
+            let explicit_path = path.is_some();
             let (path_changed, lang_changed, was_signed_in) = {
                 let rt = runtime().lock().unwrap_or_else(|e| e.into_inner());
-                let p_chg =
-                    (path.is_some() || reload) && rt.last_target_path.as_deref() != Some(target_path.as_str());
+                let p_chg = should_navigate_path(
+                    explicit_path,
+                    reload,
+                    rt.last_target_path.as_deref(),
+                    &target_path,
+                );
                 let l_chg = incoming_lang.is_some() && rt.last_lang != incoming_lang;
                 (p_chg, l_chg, rt.last_auth_signed_in == Some(true))
             };
@@ -663,9 +690,17 @@ pub async fn community_webview_sync(
                 if !has_token && is_auth_gated_path(&target_path) && (reload || explicit_sign_out) {
                     target_path = resolve_hub_path().await;
                 }
+                let exchange_sso = should_exchange_sso(
+                    explicit_path,
+                    reload,
+                    explicit_sign_out,
+                    was_signed_in,
+                    has_token,
+                    &target_path,
+                );
                 let (url, signed_in) = resolve_initial_url(
                     &target_path,
-                    reload && !explicit_sign_out,
+                    exchange_sso,
                     effective_lang.as_deref(),
                 )
                 .await?;
@@ -678,7 +713,7 @@ pub async fn community_webview_sync(
                     if incoming_lang.is_some() {
                         rt.last_lang = incoming_lang.clone();
                     }
-                    if reload || explicit_sign_out {
+                    if reload || explicit_sign_out || exchange_sso {
                         rt.last_auth_signed_in = Some(signed_in);
                     }
                 }
@@ -1723,5 +1758,25 @@ mod tests {
         ] {
             assert!(!is_auth_gated_path(public), "expected public: {public}");
         }
+    }
+
+    #[test]
+    fn explicit_path_always_navigates_and_exchanges_sso_for_auth_gated_targets() {
+        // Clicking the inbox bell (/m) or re-running the same search must navigate
+        // even when last_target_path already equals the requested path.
+        assert!(should_navigate_path(true, false, Some("/m"), "/m"));
+        assert!(should_navigate_path(true, false, Some("/search?q=rvc"), "/search?q=rvc"));
+        assert!(!should_navigate_path(false, false, Some("/m"), "/m"));
+        assert!(!should_navigate_path(false, true, Some("/w/2"), "/w/2"));
+        assert!(should_navigate_path(false, true, Some("/"), "/w/2"));
+
+        // Explicit navigation to /m with a desktop token when webview wasn't signed in yet exchanges SSO.
+        assert!(should_exchange_sso(true, false, false, false, true, "/m"));
+        // Already signed in or public path doesn't re-exchange SSO unnecessarily.
+        assert!(!should_exchange_sso(true, false, false, true, true, "/m"));
+        assert!(!should_exchange_sso(true, false, false, false, true, "/w/2"));
+        assert!(!should_exchange_sso(true, false, false, false, false, "/m"));
+        // Explicit sign-out never exchanges SSO.
+        assert!(!should_exchange_sso(true, true, true, false, true, "/m"));
     }
 }
