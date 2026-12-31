@@ -25,6 +25,8 @@ type CommunityProps = {
   pendingSignInNonce?: number;
   /** True whenever any host modal/dialog/overlay is open, so the native child webview hides immediately. */
   overlayOpen?: boolean;
+  unreadCount?: number;
+  onRefreshUnread?: () => void;
 };
 
 const COMMUNITY_FALLBACK_URL = "https://www.mirafuwa.com/";
@@ -83,6 +85,8 @@ function CommunityPageImpl({
   pendingSignInPath = null,
   pendingSignInNonce = 0,
   overlayOpen = false,
+  unreadCount = 0,
+  onRefreshUnread,
 }: CommunityProps) {
   const { t, locale } = useI18n();
   const webLang = mapWebLocale(locale);
@@ -101,6 +105,7 @@ function CommunityPageImpl({
   const pendingSignOut = useRef(false);
   const pendingPath = useRef<string | null>(targetPath);
   const pendingSignInNext = useRef<string | null>(null);
+  const inboxRefreshTimer = useRef<number | undefined>(undefined);
 
   const auth = useCommunityAccount(
     (action) => {
@@ -116,6 +121,7 @@ function CommunityPageImpl({
       }
       pendingForceReload.current = true;
       setReloadNonce((n) => n + 1);
+      onRefreshUnread?.();
     },
     (action, succeeded) => {
       if (action === "sign_in" && !succeeded) {
@@ -304,6 +310,9 @@ function CommunityPageImpl({
   // Always hide child webview on unmount.
   useEffect(() => {
     return () => {
+      if (inboxRefreshTimer.current !== undefined) {
+        window.clearTimeout(inboxRefreshTimer.current);
+      }
       if ("__TAURI_INTERNALS__" in window) {
         void invoke("community_webview_sync", {
           x: 0,
@@ -328,6 +337,19 @@ function CommunityPageImpl({
 
   const handleBack = () => {
     void invoke("community_webview_back").catch(() => {});
+  };
+
+  const handleOpenInbox = () => {
+    pendingPath.current = "/m";
+    setTab("community");
+    setReloadNonce((n) => n + 1);
+    if (inboxRefreshTimer.current !== undefined) {
+      window.clearTimeout(inboxRefreshTimer.current);
+    }
+    inboxRefreshTimer.current = window.setTimeout(() => {
+      inboxRefreshTimer.current = undefined;
+      onRefreshUnread?.();
+    }, 2500);
   };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -369,6 +391,22 @@ function CommunityPageImpl({
           </div>
         ) : null}
         <div className="flex items-center gap-2 shrink-0">
+          {auth.account?.signedIn ? (
+            <Btn
+              ariaLabel={t("community.inbox")}
+              className="shrink-0 px-2.5"
+              onClick={handleOpenInbox}
+            >
+              <span className="inline-flex items-center gap-1.5" title={t("community.inbox")}>
+                <Icon name="bell" size={14} />
+                {unreadCount > 0 ? (
+                  <span className="text-xs font-medium tabular-nums text-[var(--accent)] leading-none">
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                ) : null}
+              </span>
+            </Btn>
+          ) : null}
           <CommunityActions auth={auth} />
           <Btn onClick={handleRefresh} disabled={loading}>
             {loading ? t("s.d47379f917") : t("s.38108eaa1d")}

@@ -2597,7 +2597,10 @@
       "content": "Prohibited content",
       "broken": "Files do not work",
       "other": "Other"
-    }
+    },
+    "inbox": "Inbox",
+    "newNotifications": "New community notifications",
+    "viewInbox": "View"
   },
   "publication": {
     "exportedCount": "Exported {v0} of {v1} model packages.",

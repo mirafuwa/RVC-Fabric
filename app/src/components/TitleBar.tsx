@@ -9,12 +9,14 @@ type Props = {
   page: PageId;
   onPage: (id: PageId) => void;
   compactNav?: boolean;
+  communityUnread?: number;
 };
 
 export function TitleBar({
   page,
   onPage,
   compactNav = false,
+  communityUnread = 0,
 }: Props) {
   const { t, locale } = useI18n();
   const win = () => {
@@ -31,7 +33,19 @@ export function TitleBar({
 
   const options = pages.map((p) => ({
     id: p.id as PageId,
-    label: p.label,
+    label:
+      p.id === "community" && communityUnread > 0 ? (
+        <span className="inline-flex items-center gap-1.5">
+          <span>{p.label}</span>
+          <span
+            aria-hidden="true"
+            data-unread-dot
+            className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] shrink-0"
+          />
+        </span>
+      ) : (
+        p.label
+      ),
   }));
 
   // Keep the navigation hit area unchanged and give the title bar a little

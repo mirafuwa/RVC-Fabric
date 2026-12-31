@@ -2597,7 +2597,10 @@
       "content": "Contenu interdit",
       "broken": "Fichiers inutilisables",
       "other": "Autre"
-    }
+    },
+    "inbox": "Messages",
+    "newNotifications": "Nouveaux messages dans la communauté",
+    "viewInbox": "Voir"
   },
   "publication": {
     "exportedCount": "{v0} paquets de modèle exportés sur {v1}.",

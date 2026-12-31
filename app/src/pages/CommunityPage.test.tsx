@@ -233,3 +233,34 @@ it("hides the child webview for a visible host dialog modal without hiding for n
     });
   }
 });
+
+it("shows the inbox button with unread count when signed in and opens /m on click", async () => {
+  const onRefreshUnread = vi.fn();
+  mounted = mount(
+    <I18nProvider>
+      <NoticeProvider>
+        <CommunityPage unreadCount={120} onRefreshUnread={onRefreshUnread} />
+        <Notices />
+      </NoticeProvider>
+    </I18nProvider>,
+  );
+  await tick();
+
+  expect(mounted.container.querySelector('button[aria-label="Inbox"]')).toBeNull();
+
+  await act(async () => button("Sign in", mounted!.container).click());
+  await tick();
+  expect(onRefreshUnread).toHaveBeenCalledTimes(1);
+
+  const inboxBtn = mounted.container.querySelector<HTMLButtonElement>('button[aria-label="Inbox"]');
+  expect(inboxBtn).not.toBeNull();
+  expect(inboxBtn!.textContent).toContain("99+");
+
+  await act(async () => inboxBtn!.click());
+  await tick();
+  const syncCalls = invoke.mock.calls.filter(([cmd]) => cmd === "community_webview_sync");
+  expect(syncCalls[syncCalls.length - 1][1]).toMatchObject({
+    visible: true,
+    path: "/m",
+  });
+});

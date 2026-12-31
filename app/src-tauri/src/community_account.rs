@@ -774,6 +774,83 @@ pub async fn community_account_author_profile(
     .await;
     result.map_err(|error| crate::diagnostics::api_error("community_account_author_profile", error))
 }
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct UnreadCount {
+    pub total: u64,
+    pub reply: u64,
+    pub mention: u64,
+    pub like: u64,
+    pub system: u64,
+    pub signed_in: bool,
+}
+
+impl UnreadCount {
+    fn zero(signed_in: bool) -> Self {
+        Self {
+            total: 0,
+            reply: 0,
+            mention: 0,
+            like: 0,
+            system: 0,
+            signed_in,
+        }
+    }
+}
+
+fn parse_unread_payload(body: &Value) -> UnreadCount {
+    let src = body.get("unread").filter(|v| v.is_object()).unwrap_or(body);
+    let reply = src.get("reply").and_then(Value::as_u64).unwrap_or(0);
+    let mention = src.get("mention").and_then(Value::as_u64).unwrap_or(0);
+    let like = src.get("like").and_then(Value::as_u64).unwrap_or(0);
+    let system = src.get("system").and_then(Value::as_u64).unwrap_or(0);
+    let total = reply
+        .saturating_add(mention)
+        .saturating_add(like)
+        .saturating_add(system);
+    UnreadCount {
+        total,
+        reply,
+        mention,
+        like,
+        system,
+        signed_in: true,
+    }
+}
+
+async fn fetch_community_unread(site_base: &::reqwest::Url, token: &str) -> UnreadCount {
+    let Ok(client) = ::reqwest::Client::builder()
+        .user_agent(crate::community_catalog::USER_AGENT)
+        .redirect(::reqwest::redirect::Policy::none())
+        .timeout(std::time::Duration::from_secs(4))
+        .build()
+    else {
+        return UnreadCount::zero(true);
+    };
+    let url = crate::community_catalog::endpoint(site_base, &["me", "unread"]);
+    let Ok(response) = client.get(url).bearer_auth(token).send().await else {
+        return UnreadCount::zero(true);
+    };
+    if !response.status().is_success() {
+        return UnreadCount::zero(true);
+    }
+    let Ok(text) = response.text().await else {
+        return UnreadCount::zero(true);
+    };
+    let Ok(body) = serde_json::from_str::<Value>(&text) else {
+        return UnreadCount::zero(true);
+    };
+    parse_unread_payload(&body)
+}
+
+#[tauri::command]
+pub async fn community_unread_count() -> UnreadCount {
+    let Some(token) = signed_in_token().await else {
+        return UnreadCount::zero(false);
+    };
+    fetch_community_unread(&community_site_base(), &token).await
+}
+
 #[tauri::command]
 pub async fn community_account_status() -> Result<Value, Value> {
     let result: ApiResult = async { current().await.map(public_status) }.await;
@@ -1250,6 +1327,65 @@ mod status_tests {
         assert_eq!(
             fetch_community_avatar(&base, "u-missing").await,
             AvatarFetch::Failed
+        );
+        server.abort();
+    }
+
+    #[tokio::test]
+    async fn unread_count_handles_signed_out_valid_payload_and_http_errors() {
+        assert_eq!(
+            UnreadCount::zero(false),
+            UnreadCount {
+                total: 0,
+                reply: 0,
+                mention: 0,
+                like: 0,
+                system: 0,
+                signed_in: false,
+            }
+        );
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let app = Router::new().route(
+            "/v1/community/site/me/unread",
+            get(|headers: axum::http::HeaderMap| async move {
+                let auth = headers
+                    .get(axum::http::header::AUTHORIZATION)
+                    .and_then(|v| v.to_str().ok())
+                    .unwrap_or("");
+                if auth == "Bearer good-token" {
+                    (
+                        axum::http::StatusCode::OK,
+                        Json(json!({ "reply": 2, "mention": 1, "like": 3, "system": 1 })),
+                    )
+                } else {
+                    (
+                        axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                        Json(json!({ "error": "boom" })),
+                    )
+                }
+            }),
+        );
+        let server = tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+        let base = ::reqwest::Url::parse(&format!("http://{addr}/v1/community/site")).unwrap();
+
+        assert_eq!(
+            fetch_community_unread(&base, "good-token").await,
+            UnreadCount {
+                total: 7,
+                reply: 2,
+                mention: 1,
+                like: 3,
+                system: 1,
+                signed_in: true,
+            }
+        );
+        assert_eq!(
+            fetch_community_unread(&base, "bad-token").await,
+            UnreadCount::zero(true)
         );
         server.abort();
     }

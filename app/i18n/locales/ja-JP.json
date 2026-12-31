@@ -2597,7 +2597,10 @@
       "content": "規約違反の内容",
       "broken": "ファイルが使えない",
       "other": "その他"
-    }
+    },
+    "inbox": "メッセージ",
+    "newNotifications": "コミュニティに新着メッセージがあります",
+    "viewInbox": "開く"
   },
   "publication": {
     "exportedCount": "{v1} 個中 {v0} 個のモデルパッケージを書き出しました。",

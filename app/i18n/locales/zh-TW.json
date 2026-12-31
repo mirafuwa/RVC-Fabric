@@ -2597,7 +2597,10 @@
       "content": "違規內容",
       "broken": "檔案無法使用",
       "other": "其他"
-    }
+    },
+    "inbox": "訊息",
+    "newNotifications": "社區收到新訊息",
+    "viewInbox": "查看"
   },
   "publication": {
     "exportedCount": "已匯出 {v0} 個模型包，共 {v1} 個。",

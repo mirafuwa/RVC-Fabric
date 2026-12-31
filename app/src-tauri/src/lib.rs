@@ -4231,6 +4231,7 @@ pub fn run() {
             community_links,
             community_install_voice,
             community_account::community_account_status,
+            community_account::community_unread_count,
             community_account::community_account_author_profile,
             community_account::community_account_sign_in,
             community_account::community_account_sign_out,

@@ -33,6 +33,7 @@ import { RuntimeMigrationDialog } from "./components/RuntimeMigrationDialog";
 import { LanguageGate } from "./components/LanguageGate";
 import { TitleBar } from "./components/TitleBar";
 import { useActiveVoiceReconcile } from "./hooks/useActiveVoice";
+import { useCommunityUnread } from "./hooks/useCommunityUnread";
 import { useEngine } from "./hooks/useEngine";
 import { useMobile } from "./hooks/useMobile";
 import { useSlowDiskHint } from "./hooks/useSlowDiskHint";
@@ -818,6 +819,13 @@ export default function App() {
     }
     setPage("community");
   }, []);
+  const openCommunityInbox = useCallback(() => {
+    openCommunityPage("/m");
+  }, [openCommunityPage]);
+  const communityUnread = useCommunityUnread({
+    activePage: page,
+    onOpenInbox: openCommunityInbox,
+  });
   const { reload: changelogReload } = changelog;
   const { reload: announcementsReload } = announcements;
   const reloadCommunity = useCallback(() => {
@@ -1308,6 +1316,7 @@ export default function App() {
           setPage(id);
         }}
         compactNav={compactNav}
+        communityUnread={communityUnread.total}
       />
 
       <LanguageGate
@@ -1393,6 +1402,8 @@ export default function App() {
                   pendingSignInPath={communitySignInNext}
                   pendingSignInNonce={communitySignInNonce}
                   overlayOpen={hostOverlayOpen}
+                  unreadCount={communityUnread.total}
+                  onRefreshUnread={communityUnread.refresh}
                 />
               );
             case "audio":
