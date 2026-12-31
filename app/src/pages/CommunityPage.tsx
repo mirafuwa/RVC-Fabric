@@ -53,12 +53,24 @@ function mapWebLocale(appLocale: string): string {
 
 function hasVisibleHostDialog(): boolean {
   const nodes = document.querySelectorAll<HTMLElement>(
-    '[role="dialog"], [role="alertdialog"], [aria-modal="true"], [role="menu"]',
+    '[role="dialog"], [role="alertdialog"], [aria-modal="true"], [role="menu"], [role="listbox"], [data-popover]',
   );
   for (const el of nodes) {
     if (el.hasAttribute("inert") || el.hidden) continue;
+    if (
+      el.classList.contains("menu-out") ||
+      el.classList.contains("pop-out") ||
+      el.classList.contains("drawer-out") ||
+      el.classList.contains("fade-out")
+    ) {
+      continue;
+    }
     const style = window.getComputedStyle(el);
-    if (style.display === "none" || style.visibility === "hidden" || style.opacity === "0") continue;
+    if (style.display === "none") continue;
+    // Do not reject opacity === "0" (or frame-0 `invisible` on popovers):
+    // mirafuwa-ui enter animations (.menu-in / .pop-in) start at opacity: 0 and animate
+    // purely in CSS without mutating DOM attributes again.
+    if (style.visibility === "hidden" && !el.hasAttribute("data-popover")) continue;
     const rect = el.getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0) return true;
   }
@@ -188,7 +200,7 @@ function CommunityPageImpl({
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ["role", "aria-modal", "inert", "hidden", "class", "style"],
+      attributeFilter: ["role", "aria-modal", "inert", "hidden", "class", "style", "data-shown"],
     });
     return () => observer.disconnect();
   }, [pageActive]);

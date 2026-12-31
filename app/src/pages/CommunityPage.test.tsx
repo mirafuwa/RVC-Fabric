@@ -174,3 +174,40 @@ it("delegates embedded community-request-sign-in to desktop sign-in and hands of
     signOut: false,
   });
 });
+
+it("hides the child webview when the account dropdown opens even during opacity-0 enter animation", async () => {
+  const realGetComputedStyle = window.getComputedStyle.bind(window);
+  vi.spyOn(window, "getComputedStyle").mockImplementation((el: Element, pseudo?: string | null) => {
+    const base = realGetComputedStyle(el, pseudo);
+    if ((el as HTMLElement).getAttribute?.("role") === "menu") {
+      return new Proxy(base, {
+        get(target, prop) {
+          if (prop === "opacity") return "0";
+          return Reflect.get(target, prop);
+        },
+      });
+    }
+    return base;
+  });
+
+  mounted = mount(
+    <I18nProvider>
+      <NoticeProvider>
+        <CommunityPage />
+        <Notices />
+      </NoticeProvider>
+    </I18nProvider>,
+  );
+  await tick();
+
+  await act(async () => button("Sign in", mounted!.container).click());
+  await tick();
+  invoke.mockClear();
+
+  await act(async () => button("Test user", mounted!.container).click());
+  await tick();
+
+  const syncCalls = invoke.mock.calls.filter(([cmd]) => cmd === "community_webview_sync");
+  expect(syncCalls.length).toBeGreaterThan(0);
+  expect(syncCalls[syncCalls.length - 1][1]).toMatchObject({ visible: false });
+});
