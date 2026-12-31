@@ -19,9 +19,9 @@
 
 #define MyAppName "RVC Fabric"
 #define MyAppNameCN "RVC Fabric"
-#define MyAppVersion "2.0.3"
+#define MyAppVersion "2.0.4"
 ; Windows 版本资源只接受纯数字 a.b.c.d
-#define MyAppVerNum "2.0.3.0"
+#define MyAppVerNum "2.0.4.0"
 #define MyAppPublisher "Mirafuwa"
 #define MyAppURL "https://www.mirafuwa.com/"
 #define MyAppId "{{A1B2C3D4-E5F6-4789-ABCD-EF1234567890}"
