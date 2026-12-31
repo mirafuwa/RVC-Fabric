@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "../lib/invoke";
-import { Avatar, useMenu, useNotify, type MenuItem } from "mirafuwa-ui";
+import { Avatar, useNotify } from "mirafuwa-ui";
 import { useI18n } from "../i18n";
 import { openExternal } from "../lib/external";
 import { Btn } from "./ui";
@@ -11,6 +11,7 @@ type AccountStatus = {
   authorId: string | null;
   displayName: string | null;
   email: string | null;
+  avatarUrl?: string | null;
   offline: boolean;
 };
 export type AccountAction = "sign_in" | "sign_out";
@@ -84,42 +85,36 @@ export type CommunityAccount = ReturnType<typeof useCommunityAccount>;
 export function CommunityActions({ auth }: { auth: CommunityAccount }) {
   const { t } = useI18n();
   const { tip } = useNotify();
-  const menu = useMenu();
   const { links, account, loading, action, run } = auth;
   if (!links) return null;
 
   const name = account?.displayName || account?.email || t("community.account");
-  const items: MenuItem[] = [];
-  if (account?.email && account.email !== name) {
-    items.push({ id: "email", label: account.email, disabled: true });
-  }
-  if (links.accountUrl) {
-    const url = links.accountUrl;
-    items.push({
-      id: "account",
-      label: t("community.manageAccount"),
-      onSelect: () => void openExternal(url).catch(() => tip(t("community.linkFailed"))),
-    });
-  }
-  items.push({
-    id: "signOut",
-    label: t("community.signOut"),
-    onSelect: () => void run("sign_out"),
-  });
+  const accountTitle = account?.email && account.email !== name ? `${name} (${account.email})` : name;
 
   return (
     <>
       {account?.signedIn ? (
-        <Btn
-          busy={action === "sign_out"}
-          ariaLabel={name}
-          onClick={(event) => menu.open(event.currentTarget, items)}
-        >
-          <span className="flex items-center gap-2">
-            <Avatar name={name} size={20} />
-            <span className="block max-w-40 truncate" title={name}>{name}</span>
-          </span>
-        </Btn>
+        <>
+          <Btn
+            disabled={!links.accountUrl}
+            ariaLabel={links.accountUrl ? t("community.manageAccount") : name}
+            onClick={() => {
+              if (!links.accountUrl) return;
+              void openExternal(links.accountUrl).catch(() => tip(t("community.linkFailed")));
+            }}
+          >
+            <span className="flex items-center gap-2" title={accountTitle}>
+              <Avatar name={name} src={account.avatarUrl} size={20} />
+              <span className="block max-w-40 truncate">{name}</span>
+            </span>
+          </Btn>
+          <Btn
+            busy={action === "sign_out"}
+            onClick={() => void run("sign_out")}
+          >
+            {t("community.signOut")}
+          </Btn>
+        </>
       ) : (
         <Btn
           disabled={loading}
@@ -129,7 +124,6 @@ export function CommunityActions({ auth }: { auth: CommunityAccount }) {
           {t("community.signIn")}
         </Btn>
       )}
-      {menu.node}
     </>
   );
 }

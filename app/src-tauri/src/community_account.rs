@@ -60,6 +60,7 @@ impl Saved {
     }
 }
 const ACCOUNT_URL: &str = "https://id.mirafuwa.com";
+const DEFAULT_COMMUNITY_SITE_BASE: &str = "https://api.mirafuwa.com/v1/community/site";
 const PRODUCT_CLIENT_ID: &str = "mirafuwa-rvc-fabric";
 const KEYRING_SERVICE: &str = "Mirafuwa.RVCFabric.Account";
 
@@ -196,6 +197,124 @@ fn http() -> ApiResult<reqwest::Client> {
         .timeout(std::time::Duration::from_secs(30))
         .build()
         .map_err(|_| ApiError::new("account_unavailable", "Could not connect to Mirafuwa ID."))
+}
+
+fn community_site_base() -> ::reqwest::Url {
+    crate::community_catalog::configured_base(
+        "MIRAFUWA_COMMUNITY_API_URL",
+        "https://api.mirafuwa.com/v1/community",
+    )
+    .map(|api| crate::community_catalog::endpoint(&api, &["site"]))
+    .unwrap_or_else(|_| {
+        ::reqwest::Url::parse(DEFAULT_COMMUNITY_SITE_BASE)
+            .expect("valid default community site base")
+    })
+}
+
+fn resolve_community_avatar_url(raw: &str, site_base: &::reqwest::Url) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.starts_with("//") {
+        return None;
+    }
+    if let Ok(parsed) = ::reqwest::Url::parse(trimmed) {
+        return if matches!(parsed.scheme(), "https" | "http") && parsed.host_str().is_some() {
+            Some(parsed.to_string())
+        } else {
+            None
+        };
+    }
+    if trimmed.contains('\\') || trimmed.split('/').any(|seg| seg == "..") {
+        return None;
+    }
+    let joined = if trimmed.starts_with("/v1/community/") {
+        site_base.join(trimmed).ok()?
+    } else if trimmed.starts_with('/') {
+        return None;
+    } else {
+        let mut base = site_base.clone();
+        if !base.path().ends_with('/') {
+            base.set_path(&format!("{}/", base.path()));
+        }
+        base.join(trimmed).ok()?
+    };
+    if matches!(joined.scheme(), "https" | "http") && joined.host_str().is_some() {
+        Some(joined.to_string())
+    } else {
+        None
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum AvatarFetch {
+    Found(String),
+    Empty,
+    Failed,
+}
+
+async fn fetch_community_avatar(site_base: &::reqwest::Url, author_id: &str) -> AvatarFetch {
+    let Ok(client) = ::reqwest::Client::builder()
+        .user_agent(crate::community_catalog::USER_AGENT)
+        .redirect(::reqwest::redirect::Policy::none())
+        .timeout(std::time::Duration::from_secs(3))
+        .build()
+    else {
+        return AvatarFetch::Failed;
+    };
+    let url = crate::community_catalog::endpoint(site_base, &["users", author_id]);
+    let Ok(response) = client.get(url).send().await else {
+        return AvatarFetch::Failed;
+    };
+    if !response.status().is_success() {
+        return AvatarFetch::Failed;
+    }
+    let Ok(text) = response.text().await else {
+        return AvatarFetch::Failed;
+    };
+    let Ok(body) = serde_json::from_str::<Value>(&text) else {
+        return AvatarFetch::Failed;
+    };
+    match body.pointer("/user/avatar").and_then(Value::as_str) {
+        Some(raw) => match resolve_community_avatar_url(raw, site_base) {
+            Some(resolved) => AvatarFetch::Found(resolved),
+            None => AvatarFetch::Empty,
+        },
+        None => AvatarFetch::Empty,
+    }
+}
+
+async fn enrich_community_avatar(profile: &mut Value, previous: Option<&Value>) {
+    let Some(author_id) = profile["id"]
+        .as_str()
+        .map(str::trim)
+        .filter(|id| !id.is_empty())
+        .map(str::to_owned)
+    else {
+        return;
+    };
+    let prev_avatar = previous
+        .filter(|prev| prev["id"].as_str() == Some(author_id.as_str()))
+        .and_then(|prev| prev["avatarUrl"].as_str())
+        .map(str::to_owned);
+    if let Some(prev) = prev_avatar {
+        if let Some(obj) = profile.as_object_mut() {
+            obj.insert("avatarUrl".into(), Value::String(prev));
+        }
+    }
+    #[cfg(test)]
+    let fetched = AvatarFetch::Failed;
+    #[cfg(not(test))]
+    let fetched = fetch_community_avatar(&community_site_base(), &author_id).await;
+    if let Some(obj) = profile.as_object_mut() {
+        match fetched {
+            AvatarFetch::Found(url) => {
+                obj.insert("avatarUrl".into(), Value::String(url));
+            }
+            AvatarFetch::Empty => {
+                obj.remove("avatarUrl");
+            }
+            AvatarFetch::Failed => {}
+        }
+    }
 }
 fn cache() -> &'static tokio::sync::Mutex<Option<Session>> {
     CACHE.get_or_init(|| tokio::sync::Mutex::new(None))
@@ -405,12 +524,15 @@ async fn sign_in(app: tauri::AppHandle) -> ApiResult {
     )
     .await?;
     let name = info.name().and_then(|n| n.get(None)).map(|s| s.as_str());
-    let profile = json!({
+    let mut profile = json!({
         "id": info.subject().as_str(),
         "email": info.email().map(|s| s.as_str()),
         "emailVerified": info.email_verified(),
         "name": name.unwrap_or("Mirafuwa ID"),
     });
+    if !CANCEL.load(Ordering::Acquire) {
+        enrich_community_avatar(&mut profile, None).await;
+    }
     let refresh = token
         .refresh_token()
         .ok_or_else(|| {
@@ -584,10 +706,12 @@ async fn refresh_session(issuer: String, cached: &mut Option<Session>) -> ApiRes
         *cached = Some(session);
         return Ok(current);
     }
-    saved.profile = current["profile"].clone();
+    let mut profile = current["profile"].clone();
+    enrich_community_avatar(&mut profile, Some(&saved.profile)).await;
+    saved.profile = profile.clone();
     save(&saved)?;
     *cached = Some(Session::new(saved.profile.clone(), &token));
-    Ok(current)
+    Ok(json!({"profile": profile, "offline": false}))
 }
 
 // The frontend receives only presentation fields, never native credentials.
@@ -599,6 +723,7 @@ fn public_status(current: Value) -> Value {
         "authorId": id,
         "displayName": profile["name"].as_str(),
         "email": profile["email"].as_str(),
+        "avatarUrl": profile["avatarUrl"].as_str(),
         "offline": current["offline"].as_bool().unwrap_or(false)
     })
 }
@@ -1025,20 +1150,107 @@ mod restoration_tests {
 #[cfg(test)]
 mod status_tests {
     use super::*;
+    use axum::{routing::get, Json, Router};
+
     #[test]
     fn status_exposes_profile_fields_only() {
         assert_eq!(
             public_status(json!({"profile": null})),
             json!({
-                "signedIn": false, "authorId": null, "displayName": null, "email": null, "offline": false
+                "signedIn": false,
+                "authorId": null,
+                "displayName": null,
+                "email": null,
+                "avatarUrl": null,
+                "offline": false
             })
         );
-        let status = public_status(
-            json!({"profile": {"id": "subject", "name": "Test", "email": "test@example.invalid"}, "offline": true, "refresh": "private"}),
-        );
+        let status = public_status(json!({
+            "profile": {
+                "id": "subject",
+                "name": "Test",
+                "email": "test@example.invalid",
+                "avatarUrl": "https://api.mirafuwa.com/v1/community/site/avatars/u1"
+            },
+            "offline": true,
+            "refresh": "private"
+        }));
         assert_eq!(
             status,
-            json!({"signedIn": true, "authorId": "subject", "displayName": "Test", "email": "test@example.invalid", "offline": true})
+            json!({
+                "signedIn": true,
+                "authorId": "subject",
+                "displayName": "Test",
+                "email": "test@example.invalid",
+                "avatarUrl": "https://api.mirafuwa.com/v1/community/site/avatars/u1",
+                "offline": true
+            })
         );
+    }
+
+    #[test]
+    fn avatar_url_resolver_handles_relative_site_and_absolute_urls() {
+        let base = community_site_base();
+        assert_eq!(base.as_str(), DEFAULT_COMMUNITY_SITE_BASE);
+        assert_eq!(
+            resolve_community_avatar_url("avatars/abc-123", &base).as_deref(),
+            Some("https://api.mirafuwa.com/v1/community/site/avatars/abc-123")
+        );
+        assert_eq!(
+            resolve_community_avatar_url("/v1/community/site/avatars/abc-123", &base).as_deref(),
+            Some("https://api.mirafuwa.com/v1/community/site/avatars/abc-123")
+        );
+        assert_eq!(
+            resolve_community_avatar_url("https://cdn.mirafuwa.com/avatar.webp", &base).as_deref(),
+            Some("https://cdn.mirafuwa.com/avatar.webp")
+        );
+        assert_eq!(
+            resolve_community_avatar_url("http://127.0.0.1:8787/avatar.png", &base).as_deref(),
+            Some("http://127.0.0.1:8787/avatar.png")
+        );
+        for invalid in [
+            "",
+            "   ",
+            "javascript:alert(1)",
+            "data:image/png;base64,AAA",
+            "file:///etc/passwd",
+            "//evil.example/avatar.png",
+            "/other/path.png",
+            "../secret.png",
+        ] {
+            assert_eq!(resolve_community_avatar_url(invalid, &base), None, "expected None for {invalid}");
+        }
+    }
+
+    #[tokio::test]
+    async fn fetch_community_avatar_reads_user_avatar_field() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let app = Router::new()
+            .route(
+                "/v1/community/site/users/u-relative",
+                get(|| async { Json(json!({ "user": { "id": "u-relative", "avatar": "avatars/uuid-1" } })) }),
+            )
+            .route(
+                "/v1/community/site/users/u-empty",
+                get(|| async { Json(json!({ "user": { "id": "u-empty", "avatar": null } })) }),
+            );
+        let server = tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+        let base = ::reqwest::Url::parse(&format!("http://{addr}/v1/community/site")).unwrap();
+        assert_eq!(
+            fetch_community_avatar(&base, "u-relative").await,
+            AvatarFetch::Found(format!("http://{addr}/v1/community/site/avatars/uuid-1"))
+        );
+        assert_eq!(
+            fetch_community_avatar(&base, "u-empty").await,
+            AvatarFetch::Empty
+        );
+        assert_eq!(
+            fetch_community_avatar(&base, "u-missing").await,
+            AvatarFetch::Failed
+        );
+        server.abort();
     }
 }
